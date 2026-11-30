@@ -240,6 +240,13 @@ The actual website persists changes and submissions in the local database.
 
 ### Popular products and photography
 
+- The owner authorized publication of the reviewed 224-product photo refresh and
+  five homepage alternatives on 2026-11-30. The additive publication migration
+  runs `catalogue:refresh-photos --publish-approved --apply`, privately backs up
+  changed fields, replaces only exact known old defaults (even if previously
+  approved), and approves exact refreshed matches. Owner uploads, modified
+  provenance/framing, galleries and content are preserved. Normal refresh runs
+  still preserve approvals and never grant publication permission automatically.
 - Homepage, catalogue and related-product cards share the ecommerce presentation:
   compact content-sized cards, brand labels over images, concise specification chips,
   product details and direct product-specific quote links. Clicking a product photo
@@ -249,8 +256,9 @@ The actual website persists changes and submissions in the local database.
   filter chips preserve other search/sort selections and reset pagination.
 - `homepage-product-photos.json` selects five homepage-only photographic alternatives
   with source evidence, dimensions and hashes. Product-detail/catalogue originals
-  are unchanged. Owner replacement paths and approved primary photos take priority;
-  each alternative retains independent publication approval. Other cards continue
+  are unchanged. Owner replacement paths and modified baseline photo metadata
+  take priority; each alternative retains independent publication approval. Approval
+  of an unchanged old default does not suppress an authorized alternative. Other cards continue
   using the editable product image. Family-image context remains accessible in
   image descriptions and the full-screen viewer, without a separate card label.
 - Products support ordered additional photos with English/Gujarati/Hindi captions,

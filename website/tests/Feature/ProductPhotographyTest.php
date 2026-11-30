@@ -34,6 +34,55 @@ class ProductPhotographyTest extends TestCase
         return json_decode(file_get_contents(database_path('seeders/data/product-photo-refresh.json')), true, flags: JSON_THROW_ON_ERROR)['products'];
     }
 
+    public function test_authorized_publication_replaces_approved_defaults_and_exposes_refreshed_images_in_production(): void
+    {
+        $this->seed(WebsiteSeeder::class);
+        Storage::fake('local');
+        config(['website.indexable' => true]);
+        $photos = $this->refreshes();
+        $product = Product::where('slug', 'lx-lc5110')->firstOrFail();
+        $product->update([...$photos[$product->slug]['previous'], 'media_approved' => true]);
+        $before = $product->only(['translations', 'additional_images', 'seo', 'source_url']);
+        $this->artisan('catalogue:refresh-photos', ['--publish-approved' => true])->assertSuccessful();
+        $this->assertSame($photos[$product->slug]['previous']['image_path'], $product->refresh()->image_path);
+        $this->assertCount(0, Storage::disk('local')->allFiles('catalogue-backups'));
+        $this->artisan('catalogue:refresh-photos', ['--publish-approved' => true, '--apply' => true])->assertSuccessful();
+        foreach ($photos as $slug => $photo) {
+            $published = Product::where('slug', $slug)->firstOrFail();
+            $this->assertSame($photo['replacement'], $published->only(array_keys($photo['replacement'])), $slug);
+            $this->assertTrue($published->media_approved, $slug);
+            $this->assertNotNull($published->imageUrl(), $slug);
+        }
+        $this->assertSame($before, $product->refresh()->only(array_keys($before)));
+        $backup = Storage::disk('local')->allFiles('catalogue-backups');
+        $this->assertCount(1, $backup);
+        $data = json_decode(Storage::disk('local')->get($backup[0]), true);
+        $this->assertCount(224, $data['products']);
+        $this->artisan('catalogue:refresh-photos', ['--publish-approved' => true, '--apply' => true])
+            ->expectsOutputToContain('0 product photos to update.')->assertSuccessful();
+        $this->assertCount(1, Storage::disk('local')->allFiles('catalogue-backups'));
+        $this->get('/en')->assertOk()->assertSee('homepage-products/jindal-fl300.webp');
+        $this->get('/en/products/lx-lc5110')->assertOk()->assertSee($photos['lx-lc5110']['replacement']['image_path']);
+    }
+
+    public function test_authorized_publication_preserves_owner_photos_metadata_and_framing(): void
+    {
+        $this->seed(WebsiteSeeder::class);
+        $changes = [
+            ['image_path' => 'uploads/owner.webp'],
+            ['image_source_url' => 'https://example.invalid/owner-photo'],
+            ['image_fit' => 'cover'],
+            ['image_notice' => 'ownerCategory'],
+            ['brand' => 'Owner brand'],
+            ['category' => 'board'],
+        ];
+        foreach (array_values(array_slice(array_keys($this->refreshes()), 0, count($changes))) as $index => $slug) {
+            $product = Product::where('slug', $slug)->firstOrFail();
+            $product->update([...$changes[$index], 'media_approved' => true]);
+            $this->assertSame([], app(ProductPhotography::class)->approvedChanges($product), $slug);
+        }
+    }
+
     public function test_reviewed_assets_have_native_dimensions_integrity_and_explicit_source_associations(): void
     {
         $upgrades = $this->upgrades(false);

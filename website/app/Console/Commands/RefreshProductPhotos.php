@@ -12,7 +12,7 @@ use RuntimeException;
 
 class RefreshProductPhotos extends Command
 {
-    protected $signature = 'catalogue:refresh-photos {--apply : Persist changes after writing a private backup}';
+    protected $signature = 'catalogue:refresh-photos {--apply : Persist changes after writing a private backup} {--publish-approved : Apply the owner-authorized 2026-11-30 publication of the reviewed refresh}';
 
     protected $description = 'Refresh unchanged generated product photos from reviewed manufacturer and specialist sources';
 
@@ -22,7 +22,8 @@ class RefreshProductPhotos extends Command
             $updates = [];
             $backup = [];
             foreach (Product::query()->lockForUpdate()->get() as $product) {
-                if ($changes = $photography->changes($product)) {
+                $changes = $this->option('publish-approved') ? $photography->approvedChanges($product) : $photography->changes($product);
+                if ($changes) {
                     $path = $changes['image_path'];
                     if (! Storage::disk('media')->exists($path)) {
                         throw new RuntimeException('Photo asset is missing: '.$path.'. No photos were changed.');
@@ -42,7 +43,9 @@ class RefreshProductPhotos extends Command
                 }
                 $this->info('Private backup: '.$path);
             }
-            $this->comment('Owner photos, approvals, framing, galleries, product content and URLs are preserved. Web photos still require publication-rights approval.');
+            $this->comment($this->option('publish-approved')
+                ? 'Owner-authorized reviewed images are approved. Owner uploads, modified photo metadata, galleries, content and URLs are preserved.'
+                : 'Owner photos, approvals, framing, galleries, product content and URLs are preserved. Web photos still require publication-rights approval.');
 
             return self::SUCCESS;
         });

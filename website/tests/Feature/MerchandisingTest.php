@@ -89,11 +89,13 @@ class MerchandisingTest extends TestCase
         $this->get('/en/products/jindal-fl300')->assertOk()->assertSee($product->image_path)->assertDontSee('homepage-products/jindal-fl300.webp');
         $this->assertSame($baseline, $product->refresh()->getAttributes());
         config(['website.indexable' => true]);
-        $this->assertNull(app(ProductPhotography::class)->homepagePhoto($product));
+        $this->assertNotNull(app(ProductPhotography::class)->homepagePhoto($product));
         config(['website.indexable' => false]);
         $product->update(['media_approved' => true]);
-        $this->assertNull(app(ProductPhotography::class)->homepagePhoto($product));
+        $this->assertNotNull(app(ProductPhotography::class)->homepagePhoto($product));
         $product->update(['media_approved' => false, 'image_path' => 'uploads/owner.webp']);
+        $this->assertNull(app(ProductPhotography::class)->homepagePhoto($product));
+        $product->update(['image_path' => $baseline['image_path'], 'image_source_url' => 'https://example.invalid/owner-photo']);
         $this->assertNull(app(ProductPhotography::class)->homepagePhoto($product));
 
         $photos = json_decode(file_get_contents(database_path('seeders/data/homepage-product-photos.json')), true, flags: JSON_THROW_ON_ERROR);

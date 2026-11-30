@@ -36,10 +36,27 @@ class ProductPhotography
             && $product->only(array_keys($photo['replacement'])) === $photo['replacement'];
     }
 
+    public function approvedChanges(Product $product): array
+    {
+        $photo = $this->photos[$product->slug] ?? null;
+        if (! $photo || $product->brand !== $photo['brand'] || $product->category !== $photo['category']) {
+            return [];
+        }
+        $current = $product->only(array_keys($photo['previous']));
+        if ($current !== $photo['previous'] && $current !== $photo['replacement']) {
+            return [];
+        }
+        if ($current === $photo['replacement'] && $product->media_approved) {
+            return [];
+        }
+
+        return [...$photo['replacement'], 'media_approved' => true];
+    }
+
     public function homepagePhoto(Product $product): ?array
     {
         $photo = $this->homepagePhotos[$product->slug] ?? null;
-        if (! $photo || $product->image_path !== $photo['baseline_image'] || $product->media_approved
+        if (! $photo || ! in_array($product->only(array_keys($photo['baseline'])), [$photo['baseline'], ...($photo['baseline_alternatives'] ?? [])], true)
             || (config('website.indexable') && ! $photo['media_approved'])) {
             return null;
         }
