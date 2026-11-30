@@ -476,6 +476,149 @@ def publish_git_release(target, build, branch="production"):
     print(branch.capitalize() + " branch pushed. Hosting deployment and preservation/HTTPS checks are still required.")
 
 
+def release_request(url, token, action):
+    endpoint = url.rstrip("/") + "/deployment-update.php"
+    if urlsplit(endpoint).scheme != "https":
+        raise DeploymentError("Release operations require verified HTTPS.")
+    request = urllib.request.Request(endpoint, data=json.dumps({"action": action}).encode(),
+                                     headers={"Content-Type": "application/json", "X-Release-Token": token}, method="POST")
+    try:
+        with urllib.request.build_opener(NoMigrationRedirect()).open(request, timeout=60) as response:
+            result = json.load(response)
+    except (urllib.error.URLError, json.JSONDecodeError):
+        raise DeploymentError("Release endpoint unavailable or blocked. Deploy the indicated production commit in Hostinger, then retry; maintenance is not automatically removed.") from None
+    if not isinstance(result, dict) or result.get("phase") not in {"draining", "verifying", "verified", "finished"}:
+        raise DeploymentError("Unexpected release response; maintenance is not automatically removed.")
+    return result
+
+
+def verify_release_maintenance(url):
+    for path in ("/en", "/admin", "/up"):
+        request = urllib.request.Request(url.rstrip("/") + path, headers={"Cache-Control": "no-cache"})
+        try:
+            urllib.request.build_opener(NoMigrationRedirect()).open(request, timeout=30)
+        except urllib.error.HTTPError as error:
+            if error.code == 503 and error.read() == b"Website update in progress":
+                continue
+        except urllib.error.URLError:
+            pass
+        raise DeploymentError("Release maintenance is not verified on all application entry points.")
+
+
+def write_release_state(path, state):
+    path.write_text(json.dumps(state, indent=2), encoding="utf-8")
+
+
+def prepare_git_maintenance(arguments):
+    if subprocess.check_output(["git", "-C", str(REPO), "status", "--porcelain"]).strip():
+        raise DeploymentError("Commit source changes before preparing a maintenance release.")
+    credentials = read_credentials(arguments.secrets_file, required=("mysql",))
+    output = arguments.secrets_file.parent / "deployments" / ("git-update-" + datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(3))
+    output.mkdir(parents=True)
+    build = Build(output, credentials["mysql"])
+    try:
+        build.prepare()
+        plan = build.tool("plan")
+        if not plan["pending"]:
+            raise DeploymentError("No migrations pending; use the normal Git release workflow.")
+        files = collect_files(output, reuse_vendor=False, layout="protected")
+        target = export_git_release(output, files)
+        token = secrets.token_hex(32)
+        release = {"id": secrets.token_hex(16), "token_hash": digest(token.encode())}
+        (target / "deployment-update.php").write_bytes((REPO / "scripts" / "git-release-update.php").read_bytes())
+        write_release_state(target / "yesenterprise-app" / "git-release-update.json", release)
+        hashes = {path.relative_to(target).as_posix(): digest(path.read_bytes()) for path in sorted(target.rglob("*")) if path.is_file()}
+        write_release_state(target / "yesenterprise-app" / "git-release-files.json", hashes)
+        origin = subprocess.check_output(["git", "-C", str(REPO), "remote", "get-url", "origin"]).decode().strip()
+        if origin != "https://github.com/acharyajay007/yesenterprise-website.git":
+            raise DeploymentError("Unexpected Git origin.")
+        maintenance = output / "maintenance"
+        build.run(["git", "clone", "--single-branch", "--branch", "production", origin, str(maintenance)], "git.log")
+        # Snapshot only tracked release files; never carry clone metadata or runtime into publication.
+        tracked = build.run(["git", "-C", str(maintenance), "ls-files", "-z"], "git.log").decode().split("\0")
+        stage = output / "maintenance-release"
+        stage.mkdir()
+        for name in filter(None, tracked):
+            destination = stage / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(maintenance / name, destination)
+        for name in ("deployment-update.php", "yesenterprise-app/git-release-update.json", "yesenterprise-app/app/Support/GitReleaseUpdate.php"):
+            (stage / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(target / name, stage / name)
+        (stage / "index.php").write_bytes(b"<?php\nhttp_response_code(503);\nheader('Retry-After: 60');\nheader('Cache-Control: no-store');\necho 'Website update in progress';\n")
+        state = {"phase": "prepared", "token": token, "source": subprocess.check_output(["git", "-C", str(REPO), "rev-parse", "HEAD"]).decode().strip(),
+                 "url": arguments.url.rstrip("/"), "counts": plan["counts"], "pending": plan["pending"]}
+        write_release_state(output / "git-maintenance.json", state)
+        publish_git_release(stage, build)
+        print("Maintenance stage published. Deploy production in Hostinger, then continue with --continue-git-release and this private output folder.")
+    finally:
+        build.close()
+        print("Private deployment output: " + str(output))
+
+
+def continue_git_maintenance(arguments, finish=False):
+    output = arguments.finish_git_release if finish else arguments.continue_git_release
+    path = output / "git-maintenance.json"
+    state = json.loads(path.read_text(encoding="utf-8"))
+    if state["source"] != subprocess.check_output(["git", "-C", str(REPO), "rev-parse", "HEAD"]).decode().strip() \
+            or subprocess.check_output(["git", "-C", str(REPO), "status", "--porcelain"]).strip():
+        raise DeploymentError("The committed source must still match this release.")
+    if arguments.url.rstrip("/") != state["url"]:
+        raise DeploymentError("Release hostname changed.")
+    request = lambda action: release_request(state["url"], state["token"], action)
+    if finish:
+        if state["phase"] != "published":
+            raise DeploymentError("Publish the complete release before finishing.")
+        result = request("status")
+        while result["phase"] not in {"verified", "finished"}:
+            result = request("verify")
+        request("finish")
+        health_check(state["url"], protected=True)
+        state["phase"] = "finished"
+        write_release_state(path, state)
+        print("Complete release verified; maintenance removed and live HTTPS health checks passed.")
+        return
+    result = request("begin")
+    if result["phase"] != "draining":
+        raise DeploymentError("Unexpected maintenance phase; inspect the saved release state.")
+    verify_release_maintenance(state["url"])
+    wait = max(0, result["ready_after"] - int(time.time()))
+    if wait > 600:
+        raise DeploymentError("Unexpected request-drain deadline.")
+    if wait:
+        print("Verified maintenance. Waiting for in-flight hosting requests to drain.", flush=True)
+        time.sleep(wait)
+    verify_release_maintenance(state["url"])
+    credentials = read_credentials(arguments.secrets_file, required=("mysql",))
+    run = output / ("migration-" + secrets.token_hex(4))
+    run.mkdir()
+    build = Build(run, credentials["mysql"])
+    try:
+        build.prepare()
+        plan = build.tool("plan")
+        if plan["counts"] != state["counts"]:
+            raise DeploymentError("Record counts changed since preparation; review before migration.")
+        if state["phase"] == "prepared":
+            if plan["pending"] != state["pending"]:
+                raise DeploymentError("Pending migrations changed; review before retrying.")
+            build.backup_database()
+            build.tool("migrate")
+            after = build.tool("plan")
+            if after["pending"] or after["counts"] != state["counts"]:
+                raise DeploymentError("Database verification failed; keep maintenance active.")
+            build.run(["docker", "cp", build.tag + ":/release/app/storage/app/private/.", str(run / "private-migration-backups")])
+            state["phase"] = "migrated"
+            write_release_state(path, state)
+        elif state["phase"] not in {"migrated", "published"} or plan["pending"]:
+            raise DeploymentError("Release state is inconsistent; keep maintenance active.")
+        publish_git_release(output / "git-release", build)
+        state["phase"] = "published"
+        write_release_state(path, state)
+        print("Complete production release published. Deploy production in Hostinger, then use --finish-git-release with this private release folder.")
+    finally:
+        build.close()
+
+
 class NoMigrationRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, request, fp, code, message, headers, newurl):
         raise DeploymentError("Authenticated migration requests must not redirect.")
@@ -684,6 +827,9 @@ def main():
     action.add_argument("--git-release", action="store_true", help="Build a protected production Git snapshot without uploading or migrating.")
     action.add_argument("--verify-protection", action="store_true", help="Verify HTTPS storefront health and HTTP 403 protection for private paths.")
     action.add_argument("--git-migrate", action="store_true", help="Authenticate a one-time server-side Git layout migration without FTP or File Manager.")
+    action.add_argument("--git-maintenance", action="store_true", help="Build and publish a maintenance-only production stage for a migration-bearing release.")
+    action.add_argument("--continue-git-release", type=Path, help="After deploying maintenance, back up/migrate the database and publish the complete saved release.")
+    action.add_argument("--finish-git-release", type=Path, help="After deploying the complete release, verify files and owner data, clear caches and reopen.")
     parser.add_argument("--migration-action", choices=("prepare", "finish", "cancel", "status", "stage-init", "stage-check"), default="status")
     parser.add_argument("--environment-archive", type=Path, help="Original private installation ZIP containing the unchanged production APP_KEY.")
     parser.add_argument("--bootstrap-git-release", action="store_true", help="Also publish bootstrap with a legacy entry point; requires Git publication.")
@@ -694,7 +840,11 @@ def main():
     if args.bootstrap_git_release and not (args.git_release and args.publish_git_release):
         parser.error("--bootstrap-git-release requires --git-release and --publish-git-release")
     try:
-        if args.git_release:
+        if args.git_maintenance:
+            prepare_git_maintenance(args)
+        elif args.continue_git_release or args.finish_git_release:
+            continue_git_maintenance(args, finish=bool(args.finish_git_release))
+        elif args.git_release:
             prepare_git_release(args)
         elif args.git_migrate:
             migrate_git_layout(args)

@@ -2,15 +2,16 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Resources\Pages\Pages\ManagePages;
+use App\Filament\Resources\Pages\Pages\EditPage;
+use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\Pages\ManageProducts;
 use App\Filament\Widgets\WebsiteReview;
 use App\Models\GalleryImage;
 use App\Models\Page;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\ProductPhotography;
 use Database\Seeders\WebsiteSeeder;
-use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -44,11 +45,66 @@ class MerchandisingTest extends TestCase
         $this->assertSame('supplierApplication', $product->image_notice);
         $this->assertNotEmpty($product->image_source_url);
         $this->get('/en/products/3m-180mc')->assertOk()->assertDontSee(__('merchandising.rangeImage'))->assertDontSee(__('merchandising.imageSource'));
-        $this->assertSame(__('vinyl'), $product->imageAlt());
+        $this->assertSame(__('photos.applicationAlt', ['brand' => '3M', 'category' => __('vinyl')]), $product->imageAlt());
         config(['website.indexable' => true]);
         $this->assertNull($product->imageUrl());
         $product->update(['media_approved' => true]);
         $this->assertNotNull($product->imageUrl());
+    }
+
+    public function test_ecommerce_card_images_open_the_viewer_with_product_details_and_overlay_brands(): void
+    {
+        foreach (['en', 'gu', 'hi'] as $locale) {
+            $product = Product::where('slug', 'jindal-fl300')->firstOrFail();
+            $response = $this->get('/'.$locale.'/catalogue?q=Jindal+FL300')->assertOk()
+                ->assertSee('card-image-link')
+                ->assertDontSee('card-quick-view')
+                ->assertDontSee('card-image-note')
+                ->assertSee('data-photo-details="'.route('product', ['locale' => $locale, 'product' => $product]).'"', false)
+                ->assertSee('data-photo-group="catalogue-products"', false)
+                ->assertSee(__('merchandising.getQuote', [], $locale))
+                ->assertSee(route('contact', ['locale' => $locale, 'product' => $product->slug]))
+                ->assertSee(__('photos.family', ['brand' => $product->brand], $locale));
+            $this->assertStringContainsString('href="'.route('product', ['locale' => $locale, 'product' => $product]).'"', $response->getContent());
+            preg_match('/<div class="card-photo.*?<div class="card-copy">/s', $response->getContent(), $photo);
+            $this->assertStringContainsString('<span class="card-brand-name">', $photo[0]);
+            $this->assertStringContainsString('href="'.$product->imageUrl().'"', $photo[0]);
+        }
+    }
+
+    public function test_removing_a_filter_keeps_other_filters_and_sort_but_resets_pagination(): void
+    {
+        $response = $this->get('/en/catalogue?category=flex&brand=Jindal%20%2F%20Jinflex&sort=name-desc')->assertOk();
+        $response->assertSee(route('catalogue', ['locale' => 'en', 'brand' => 'Jindal / Jinflex', 'sort' => 'name-desc']));
+        $response->assertSee(__('merchandising.removeFilter', ['filter' => __('flex')]));
+        $response->assertSee('catalogue-categories')->assertSee('aria-current="page"', false);
+    }
+
+    public function test_homepage_photography_does_not_replace_catalogue_owner_photos_or_bypass_approval(): void
+    {
+        $product = Product::where('slug', 'jindal-fl300')->firstOrFail();
+        $baseline = $product->getAttributes();
+        $this->get('/en')->assertOk()->assertSee('homepage-products/jindal-fl300.webp');
+        $this->get('/en/catalogue?q=Jindal+FL300')->assertOk()->assertSee($product->image_path)->assertDontSee('homepage-products/jindal-fl300.webp');
+        $this->get('/en/products/jindal-fl300')->assertOk()->assertSee($product->image_path)->assertDontSee('homepage-products/jindal-fl300.webp');
+        $this->assertSame($baseline, $product->refresh()->getAttributes());
+        config(['website.indexable' => true]);
+        $this->assertNull(app(ProductPhotography::class)->homepagePhoto($product));
+        config(['website.indexable' => false]);
+        $product->update(['media_approved' => true]);
+        $this->assertNull(app(ProductPhotography::class)->homepagePhoto($product));
+        $product->update(['media_approved' => false, 'image_path' => 'uploads/owner.webp']);
+        $this->assertNull(app(ProductPhotography::class)->homepagePhoto($product));
+
+        $photos = json_decode(file_get_contents(database_path('seeders/data/homepage-product-photos.json')), true, flags: JSON_THROW_ON_ERROR);
+        foreach ($photos as $photo) {
+            $path = public_path('media/'.$photo['image_path']);
+            $this->assertSame($photo['sha256'], hash_file('sha256', $path));
+            $size = getimagesize($path);
+            $this->assertSame([$photo['width'], $photo['height']], [$size[0], $size[1]]);
+            $this->assertLessThanOrEqual($photo['original_width'], $size[0]);
+            $this->assertLessThanOrEqual($photo['original_height'], $size[1]);
+        }
     }
 
     public function test_homepage_uses_only_published_popular_products_in_manual_order(): void
@@ -133,9 +189,9 @@ class MerchandisingTest extends TestCase
         $this->actingAs(User::factory()->create(['is_admin' => true]));
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         $product = Product::where('slug', 'fabawn')->firstOrFail();
-        Livewire::test(ManageProducts::class)
-            ->callAction(TestAction::make('edit')->table($product), ['is_popular' => true, 'popular_order' => 10])
-            ->assertHasNoActionErrors();
+        Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
+            ->fillForm(['is_popular' => true, 'popular_order' => 10])->call('save')
+            ->assertHasNoFormErrors();
         $this->assertSame(10, $product->refresh()->popular_order);
         $this->assertTrue($product->is_popular);
         $reference = Product::where('slug', '3m-180mc')->firstOrFail();
@@ -144,9 +200,9 @@ class MerchandisingTest extends TestCase
         $page = Page::where('slug', 'awning')->firstOrFail();
         $translations = $page->translations;
         $translations['en']['description'] = 'Owner-reviewed awning installation summary';
-        Livewire::test(ManagePages::class)
-            ->callAction(TestAction::make('edit')->table($page), ['translations' => $translations])
-            ->assertHasNoActionErrors();
+        Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+            ->fillForm(['translations' => $translations])->call('save')
+            ->assertHasNoFormErrors();
         $this->get('/en/awnings')->assertSee('Owner-reviewed awning installation summary');
         $product->update(['image_path' => null, 'is_popular' => false]);
         Livewire::test(ManageProducts::class)->filterTable('photography', 'missing')

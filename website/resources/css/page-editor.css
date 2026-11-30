@@ -1,0 +1,17 @@
+.editor-body { margin: 0; font-family: system-ui, sans-serif; background: #20252b; color: #fff; }
+.editor-toolbar, .editor-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px; }
+.editor-toolbar a { color: #fff; }
+.editor-toolbar strong { margin-right: auto; }
+.editor-toolbar button, .editor-controls button, .editor-controls select { padding: 7px 12px; }
+.editor-toolbar select { padding: 7px; }
+.editor-help { padding: 8px 16px; font-size: 13px; background: #303741; }
+#editor-status { margin-left: auto; font-size: 14px; }
+@media (max-width: 768px) {
+    .editor-toolbar strong { width: 100%; }
+    .gjs-pn-views { width: 130px; right: 0; }
+    .gjs-pn-views .gjs-pn-buttons { flex-wrap: wrap; justify-content: center; }
+    .gjs-pn-views-container { width: 130px; right: 0; top: 80px; }
+    .gjs-cv-canvas { width: calc(100% - 130px); }
+    .gjs-pn-options { display: none; }
+    .gjs-block { width: 100%; }
+}

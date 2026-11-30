@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Services\ProductContent;
+use App\Services\ProductPhotography;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -12,7 +14,11 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Register any application services.
      */
-    public function register(): void {}
+    public function register(): void
+    {
+        $this->app->scoped(ProductContent::class);
+        $this->app->scoped(ProductPhotography::class);
+    }
 
     /**
      * Bootstrap any application services.

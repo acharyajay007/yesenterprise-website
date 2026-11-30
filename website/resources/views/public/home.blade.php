@@ -39,7 +39,7 @@
 @if($products->isNotEmpty())
 <section class="section home-featured" id="popular-products"><div class="wrap">
     <div class="section-heading"><div><span class="eyebrow">{{ __('merchandising.popular') }}</span><h2>{{ __('merchandising.popularTitle') }}</h2><p>{{ __('merchandising.popularBody') }}</p></div><a class="arrow-link" href="{{ route('catalogue', ['locale' => $locale, 'popular' => 1]) }}">{{ __('merchandising.viewPopular') }}</a></div>
-    <div class="product-grid">@foreach($products as $product)<x-product-card :product="$product" group="home-products" />@endforeach</div>
+    <div class="product-grid">@foreach($products as $product)<x-product-card :product="$product" :photo="app(\App\Services\ProductPhotography::class)->homepagePhoto($product)" group="home-products" />@endforeach</div>
 </div></section>
 @endif
 @if($awning)

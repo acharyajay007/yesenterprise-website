@@ -27,7 +27,7 @@ class SubmissionResource extends Resource
 
     protected static ?string $navigationLabel = 'Enquiries & applications';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Inbox';
+    protected static string|\UnitEnum|null $navigationGroup = 'Customers';
 
     protected static ?int $navigationSort = 40;
 

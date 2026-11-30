@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\Pages\PageResource;
-use App\Filament\Resources\Pages\Pages\ManagePages;
-use App\Filament\Resources\Products\Pages\ManageProducts;
+use App\Filament\Resources\Pages\Pages\EditPage;
+use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Submissions\SubmissionResource;
 use App\Mail\SubmissionReceived;
 use App\Models\Page;
@@ -13,7 +13,6 @@ use App\Models\Submission;
 use App\Models\User;
 use App\Services\DeliverSubmission;
 use Database\Seeders\WebsiteSeeder;
-use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -52,7 +51,7 @@ class WebsiteTest extends TestCase
                 $this->get('/'.$locale.$path)->assertOk()->assertSee('lang="'.$locale.'"', false)->assertSee('rel="canonical"', false)->assertSee('hreflang="hi"', false)->assertDontSee('HTML Codex');
             }
         }
-        $this->get('/en')->assertSee('home-awnings')->assertSee('srf-fabawn.webp')->assertDontSee('lx-corporate-branding.jpg');
+        $this->get('/en')->assertSee('home-awnings')->assertSee('homepage-products/fabawn.webp')->assertDontSee('lx-corporate-branding.jpg');
         $this->get('/fr')->assertNotFound();
         $this->get('/en/products/missing')->assertNotFound();
     }
@@ -220,14 +219,14 @@ class WebsiteTest extends TestCase
         $product = Product::where('slug', 'fabawn')->firstOrFail();
         $translations = $product->translations;
         $translations['en']['title'] = 'Updated awning fabric';
-        Livewire::test(ManageProducts::class)
-            ->callAction(TestAction::make('edit')->table($product), ['translations' => $translations])
-            ->assertHasNoActionErrors();
+        Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
+            ->fillForm(['translations' => $translations])->call('save')
+            ->assertHasNoFormErrors();
         $this->assertSame('Updated awning fabric', $product->refresh()->text('title'));
         $this->get('/en/products/fabawn')->assertSee('Updated awning fabric');
         $this->get('/gu/products/fabawn')->assertSee('FABAWN');
         $this->assertFalse(SubmissionResource::canCreate());
-        $this->assertFalse(PageResource::canCreate());
+        $this->assertTrue(PageResource::canCreate());
     }
 
     public function test_page_edits_reach_the_homepage_and_are_escaped(): void
@@ -356,9 +355,9 @@ class WebsiteTest extends TestCase
             $page = Page::where('slug', $slug)->firstOrFail();
             $translations = $page->translations;
             $translations['en']['description'] = 'Owner-reviewed '.$slug.' summary';
-            Livewire::test(ManagePages::class)
-                ->callAction(TestAction::make('edit')->table($page), ['translations' => $translations])
-                ->assertHasNoActionErrors();
+            Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+                ->fillForm(['translations' => $translations])->call('save')
+                ->assertHasNoFormErrors();
             $this->get('/en/'.$slug)->assertSee('Owner-reviewed '.$slug.' summary');
             $before = $page->refresh()->getAttributes();
             $this->seed(WebsiteSeeder::class);

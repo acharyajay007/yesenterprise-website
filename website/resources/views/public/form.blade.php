@@ -1,5 +1,6 @@
 @extends('layouts.public', ['title' => __($career ? 'careers' : 'contact'), 'description' => $career ? __('merchandising.careersSummary') : $page->text('seo_description')])
 @section('content')
+@unless(($page ?? null)?->publishedDesign())
 @if($career)
     <x-page-heading :title="__('careers')" :body="__('merchandising.careersSummary')" />
 @else
@@ -10,6 +11,7 @@
         <article><span class="eyebrow">03 / {{ __('contact') }}</span><h2>{{ __('business.callTitle') }}</h2><div class="contact-direct"><a class="contact-phone" href="tel:{{ str_replace(' ', '', config('website.phone')) }}">{{ config('website.phone') }}</a><a class="arrow-link" href="https://wa.me/{{ config('website.whatsapp') }}" target="_blank" rel="noopener">{{ __('business.whatsapp') }} &#8599;</a><a href="#enquiry-form">{{ __('business.enquiryTitle') }} &#8594;</a></div></article>
     </section>
 @endif
+@endunless
 <div class="wrap section contact-layout {{ $career ? '' : 'professional-contact' }}"><section class="form-panel" id="enquiry-form">
     <span class="eyebrow">{{ __($career ? 'careers' : 'enquire') }}</span>
     <h2>{{ $career ? __('merchandising.applicationTitle') : __('business.enquiryTitle') }}</h2>
@@ -28,7 +30,7 @@
             @else
                 <div class="field"><label for="company">{{ __('company') }}</label><input id="company" name="company" autocomplete="organization" value="{{ old('company') }}" maxlength="150"></div>
                 <div class="field"><label for="product">{{ __('product') }}</label><select id="product" name="product"><option value="">{{ __('all') }}</option>@foreach($products as $product)<option value="{{ $product->slug }}" @selected(old('product', $selectedProduct?->slug) === $product->slug)>{{ $product->text('title') }}</option>@endforeach</select></div>
-                <div class="field"><label for="variant">{{ __('finish') }}</label><select id="variant" name="variant"><option value="">{{ __('merchandising.selectVariant') }}</option>@foreach($products as $product)@foreach($product->variants ?? [] as $variant)<option data-product="{{ $product->slug }}" value="{{ $variant }}" @selected(old('variant', $selectedVariant) === $variant)>{{ $product->text('title') }} / {{ $variant }}</option>@endforeach @endforeach</select></div>
+                <div class="field"><label for="variant">{{ __('finish') }}</label><select id="variant" name="variant"><option value="">{{ __('merchandising.selectVariant') }}</option>@foreach($products as $product)@foreach($product->variantChoices() as $value => $label)<option data-product="{{ $product->slug }}" value="{{ $value }}" @selected(old('variant', $selectedVariant) === $value)>{{ $product->text('title') }} / {{ $label }}</option>@endforeach @endforeach</select></div>
                 <div class="field"><label for="quantity">{{ __('quantity') }}</label><input id="quantity" name="quantity" value="{{ old('quantity') }}" maxlength="150"></div>
             @endif
             <div class="field full"><label for="message">{{ __('message') }} *</label><textarea id="message" name="message" maxlength="2000" @unless($career) aria-describedby="enquiry-hint" @endunless required>{{ old('message') }}</textarea>@unless($career)<p id="enquiry-hint" class="fine-print">{{ __('business.enquiryHint') }}</p>@endunless</div>

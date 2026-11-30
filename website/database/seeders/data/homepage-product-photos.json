@@ -1,0 +1,82 @@
+{
+  "fabawn": {
+    "baseline_image": "assets/srf-fabawn.webp",
+    "image_path": "homepage-products/fabawn.webp",
+    "source_url": null,
+    "image_fit": "cover",
+    "media_approved": true,
+    "alt_key": "awning.installationAlt",
+    "width": 960,
+    "height": 540,
+    "original_width": 1600,
+    "original_height": 900,
+    "crop": null,
+    "sha256": "c958489334bf0bf15f694c4e8d78c2eb19124fc9e1613d8a35537a9de06c8282",
+    "evidence": "Owner-supplied photograph"
+  },
+  "sunstar-lamination": {
+    "baseline_image": "accurate-products/sun-052a115719233dc55457.webp",
+    "image_path": "homepage-products/sunstar-lamination.webp",
+    "source_url": "https://sunsignandtechnologies.com/",
+    "image_fit": "cover",
+    "media_approved": false,
+    "alt_key": "photos.applicationAlt",
+    "width": 529,
+    "height": 291,
+    "original_width": 529,
+    "original_height": 291,
+    "crop": null,
+    "sha256": "3b35b607d402c672e32bed64c623f0ce80ecde494c63a66b07bfa442e8775561",
+    "evidence": "Verified supplier product-family/application photograph; not exact-model evidence"
+  },
+  "jindal-fl300": {
+    "baseline_image": "product-photos/jindal-retailer-1.webp",
+    "image_path": "homepage-products/jindal-fl300.webp",
+    "source_url": "https://www.indiamart.com/proddetail/jindal-frontlit-flex-roll-2853081560755.html",
+    "image_fit": "contain",
+    "media_approved": false,
+    "alt_key": "photos.familyAlt",
+    "width": 562,
+    "height": 720,
+    "original_width": 780,
+    "original_height": 1000,
+    "crop": null,
+    "sha256": "75fb79811cddeccf2e721b3a3cebc4ed9239dbf092734af993341d5549cf7060",
+    "evidence": "Verified supplier product-family/application photograph; not exact-model evidence"
+  },
+  "lp2812": {
+    "baseline_image": "accurate-products/lx-lx-native-164.webp",
+    "image_path": "homepage-products/lp2812.webp",
+    "source_url": "https://img.lxhausys.com/2024/content/files/202506171637/2025%20VIZUON%20Catalog.pdf",
+    "image_fit": "cover",
+    "media_approved": false,
+    "alt_key": "photos.applicationAlt",
+    "width": 960,
+    "height": 540,
+    "original_width": 1920,
+    "original_height": 1080,
+    "crop": null,
+    "sha256": "401cbd825614903e9443b467cc5e9575a71964532a43a22f2432034c43082e21",
+    "evidence": "Verified supplier product-family/application photograph; not exact-model evidence"
+  },
+  "sheets": {
+    "baseline_image": "assets/owner-sheets.jpeg",
+    "image_path": "homepage-products/sheets.webp",
+    "source_url": null,
+    "image_fit": "cover",
+    "media_approved": false,
+    "alt_key": "board",
+    "width": 960,
+    "height": 447,
+    "original_width": 1599,
+    "original_height": 899,
+    "crop": [
+      280,
+      300,
+      1460,
+      850
+    ],
+    "sha256": "ee269b8fee852e98a12797c804b1916946c829af75f3b70524e183c40e15840d",
+    "evidence": "Owner-supplied photograph"
+  }
+}

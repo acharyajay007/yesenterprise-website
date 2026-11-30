@@ -262,6 +262,55 @@ command deliberately blocks them.
 
 ## Release files
 
+### Git releases with database migrations
+
+For an installation already using the protected production layout, the explicit
+maintenance workflow supports migration-bearing releases without FTP, SSH or
+File Manager uploads. Commit all source first. Keep automatic deployment disabled;
+the operator deploys each production commit from hPanel.
+
+```powershell
+.\scripts\Deploy-Website.ps1 -PrepareGitMaintenance
+```
+
+This builds the complete release privately, then publishes **only a maintenance
+stage** to `production`, retaining the previous application code and adding the
+release controller. It does not change the live database. Deploy that commit in
+Hostinger. Use the private output folder printed by preparation:
+
+```powershell
+.\scripts\Deploy-Website.ps1 -ContinueGitRelease 'C:\private\deployments\git-update-...'
+```
+
+Continuation authenticates over verified HTTPS using a random release-scoped
+token (only its hash enters Git). It creates an owned Laravel maintenance marker,
+checks `/en`, `/admin` and `/up` return maintenance, and drains in-flight requests.
+It then takes a full verified-TLS database backup, applies the pending migrations
+using the isolated release build, checks record counts and migration history,
+and preserves any content/photo field backups privately. Only then does it
+publish the complete `production` release. It does not broadly reseed.
+
+Deploy that second commit in Hostinger; the persistent marker keeps the site
+closed even if the entry point is updated before other files. Then run:
+
+```powershell
+.\scripts\Deploy-Website.ps1 -FinishGitRelease 'C:\private\deployments\git-update-...'
+```
+
+Finish verifies the complete deployed file hashes in batches, plus the unchanged
+environment and owner-upload hashes. It clears only obsolete config/route caches,
+removes only this release's maintenance marker, and verifies HTTPS health and
+private-path protection. Finished authorization cannot re-enter maintenance.
+No endpoint accepts arbitrary commands, SQL, files or paths.
+
+If any step fails, keep maintenance active and inspect the private output/PHP
+logs. Do not edit the private state to bypass a mismatch or restore the old code
+over a partially migrated database. MySQL DDL is not transactionally rolled back;
+a partial migration needs reviewed recovery from the pre-migration backup.
+If record counts change before maintenance begins, review those new records
+before preparing another release. Environment, runtime and uploads remain
+untracked; never commit the private output folder or its token.
+
 The generated release folder is under the owner's local secret directory.
 
 | File | Destination / purpose |

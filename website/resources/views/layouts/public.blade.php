@@ -2,29 +2,40 @@
     $locale = app()->getLocale();
     $parameters = request()->route()?->parameters() ?? [];
     $routeName = request()->route()?->getName();
-    $canonical = $routeName ? route($routeName, $parameters) : url()->current();
-    $seoTitle = trim($title ?? __('footerIntro'));
-    $seoDescription = strip_tags($description ?? __('footerIntro'));
+    $seoRecord = $routeName === 'product' ? $product : ($seoCategory ?? $page ?? ($routeName ? \App\Models\Page::where('slug', $routeName)->first() : null));
+    $metadata = app(\App\Services\Seo::class)->metadata($seoRecord, trim($title ?? __('footerIntro')), $description ?? __('footerIntro'), isset($previewDesign));
+    $canonical = $metadata['canonical'];
+    $design = $previewDesign ?? ($seoRecord instanceof \App\Models\Page ? $seoRecord->publishedDesign() : null);
 @endphp
 <!doctype html>
 <html lang="{{ $locale }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $seoTitle }} | Yes Enterprise Rajkot</title>
-    <meta name="description" content="{{ $seoDescription }}">
-    <meta name="robots" content="{{ config('website.indexable') && !request()->query() ? 'index,follow' : 'noindex,follow' }}">
+    <title>{{ $metadata['title'] }}</title>
+    <meta name="description" content="{{ $metadata['description'] }}">
+    <meta name="robots" content="{{ implode(',', $metadata['robots']) }}">
     <link rel="canonical" href="{{ $canonical }}">
-    @if($routeName)
-        @foreach(config('website.locales') as $language)
-            <link rel="alternate" hreflang="{{ $language }}" href="{{ route($routeName, array_merge($parameters, ['locale' => $language])) }}">
-        @endforeach
-        <link rel="alternate" hreflang="x-default" href="{{ route($routeName, array_merge($parameters, ['locale' => config('website.default_locale')])) }}">
-    @endif
-    <meta property="og:title" content="{{ $seoTitle }} | Yes Enterprise Rajkot">
-    <meta property="og:description" content="{{ $seoDescription }}">
+    @foreach($metadata['alternates'] as $language => $alternate)
+        <link rel="alternate" hreflang="{{ $language }}" href="{{ $alternate }}">
+    @endforeach
+    <meta property="og:title" content="{{ $metadata['socialTitle'] }}">
+    <meta property="og:description" content="{{ $metadata['socialDescription'] }}">
     <meta property="og:url" content="{{ $canonical }}">
     <meta property="og:type" content="website">
+    <meta property="og:locale" content="{{ ['en' => 'en_IN', 'gu' => 'gu_IN', 'hi' => 'hi_IN'][$locale] }}">
+    <meta name="twitter:card" content="{{ $metadata['image'] ? 'summary_large_image' : 'summary' }}">
+    <meta name="twitter:title" content="{{ $metadata['socialTitle'] }}">
+    <meta name="twitter:description" content="{{ $metadata['socialDescription'] }}">
+    @if($metadata['image'])
+        <meta property="og:image" content="{{ $metadata['image'] }}">
+        <meta property="og:image:alt" content="{{ $metadata['imageAlt'] }}">
+        <meta name="twitter:image" content="{{ $metadata['image'] }}">
+    @endif
+    @if($metadata['settings']->google_verification)<meta name="google-site-verification" content="{{ $metadata['settings']->google_verification }}">@endif
+    @if($metadata['settings']->bing_verification)<meta name="msvalidate.01" content="{{ $metadata['settings']->bing_verification }}">@endif
+    @foreach($metadata['schemas'] as $schema)<script type="application/ld+json">{!! \Illuminate\Support\Js::encode($schema) !!}</script>@endforeach
+    @if($design)<style>{!! $design['css'] !!}</style>@endif
     <link rel="icon" type="image/png" href="{{ asset('assets/yes-enterprise-logo.png') }}">
     <link rel="stylesheet" href="{{ asset('vendor/industro/css/bootstrap.min.css') }}">
     <link rel="stylesheet" href="{{ asset('vendor/industro/css/style.css') }}">
@@ -69,10 +80,17 @@
             @foreach(['home' => 'home', 'catalogue' => 'catalogue', 'awning' => 'awnings', 'gallery' => 'gallery', 'about' => 'about', 'careers' => 'careers', 'contact' => 'contact'] as $link => $label)
                 <a class="nav-link" @if($routeName === $link) aria-current="page" @endif href="{{ route($link, ['locale' => $locale]) }}">{{ __($label) }}</a>
             @endforeach
+            @foreach(\App\Models\Page::where('published', true)->where('show_in_navigation', true)->get() as $navigationPage)
+                <a class="nav-link" href="{{ $navigationPage->publicUrl($locale) }}">{{ $navigationPage->text('title') }}</a>
+            @endforeach
         </nav>
     </div></div>
 </header>
-<main id="main" tabindex="-1">@yield('content')</main>
+<main id="main" tabindex="-1">
+@if($design)<div id="visual-page">{!! $design['html'] !!}</div>@endif
+@if(!$design || in_array($routeName, ['contact', 'careers', 'catalogue', 'category'], true)) @yield('content') @endif
+@if($metadata['faqs'])<section class="wrap section">@foreach($metadata['faqs'] as $faq)<h2>{{ $faq['question'] }}</h2><p>{{ $faq['answer'] }}</p>@endforeach</section>@endif
+</main>
 <footer>
     <div class="wrap footer-top">
         <div><a href="{{ route('home', ['locale' => $locale]) }}"><x-business-brand /></a><p>{{ __('footerIntro') }}</p></div>

@@ -17,6 +17,12 @@ param(
     [string]$EnvironmentArchive,
     [Parameter(Mandatory, ParameterSetName = "Verify")]
     [switch]$VerifyProtection,
+    [Parameter(Mandatory, ParameterSetName = "GitMaintenance")]
+    [switch]$PrepareGitMaintenance,
+    [Parameter(Mandatory, ParameterSetName = "GitContinue")]
+    [string]$ContinueGitRelease,
+    [Parameter(Mandatory, ParameterSetName = "GitFinish")]
+    [string]$FinishGitRelease,
     [string]$SecretsFile = "$env:USERPROFILE\.yesenterpries-secret\passwords.txt",
     [string]$Url = "https://fair-sandybrown-kangaroo-55.hostingersite.com"
 )
@@ -40,6 +46,15 @@ if ($MigrateGitLayout) {
 }
 if ($VerifyProtection) {
     $arguments += "--verify-protection"
+}
+if ($PrepareGitMaintenance) {
+    $arguments += "--git-maintenance"
+}
+if ($ContinueGitRelease) {
+    $arguments += @("--continue-git-release", $ContinueGitRelease)
+}
+if ($FinishGitRelease) {
+    $arguments += @("--finish-git-release", $FinishGitRelease)
 }
 & python @arguments
 if ($LASTEXITCODE -ne 0) {

@@ -14,6 +14,8 @@ class WebsiteReview extends Widget
 
     protected static ?int $sort = 5;
 
+    protected static bool $isLazy = false;
+
     public function coverage(): array
     {
         return json_decode(file_get_contents(database_path('seeders/data/supplier-products.json')), true, flags: JSON_THROW_ON_ERROR)['coverage'];

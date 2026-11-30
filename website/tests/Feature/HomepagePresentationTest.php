@@ -2,12 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Resources\Pages\Pages\ManagePages;
+use App\Filament\Resources\Pages\Pages\EditPage;
 use App\Models\Page;
 use App\Models\Product;
 use App\Models\User;
 use Database\Seeders\WebsiteSeeder;
-use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -22,6 +21,36 @@ class HomepagePresentationTest extends TestCase
     {
         parent::setUp();
         $this->seed(WebsiteSeeder::class);
+    }
+
+    public function test_cms_keeps_the_original_storefront_design_and_section_order(): void
+    {
+        Product::where('slug', 'fabawn')->firstOrFail()->update([
+            'specifications' => [['label' => 'Material', 'value' => 'Test fabric']],
+        ]);
+        foreach (config('website.locales') as $locale) {
+            $this->get('/'.$locale)->assertOk()
+                ->assertSeeInOrder([
+                    'vendor/industro/css/bootstrap.min.css',
+                    'vendor/industro/css/style.css',
+                    'style.css',
+                    'industro.css',
+                    'website.css',
+                    'showcase.css',
+                ])
+                ->assertSeeInOrder([
+                    'masthead wrap', 'global-search', 'languages',
+                    'wrap navbar industro-nav', 'storefront-hero splide',
+                    'brand-strip', 'home-featured', 'home-awnings',
+                    'home-materials', 'home-introduction',
+                ])
+                ->assertDontSee('storefront-theme')
+                ->assertDontSee('material-navigation')
+                ->assertDontSee('category-showcase');
+            $this->get('/'.$locale.'/products/fabawn')->assertOk()
+                ->assertSee('product-specifications')
+                ->assertDontSee('product-information-grid');
+        }
     }
 
     public function test_hero_covers_every_material_category_with_localized_copy_and_relevant_links(): void
@@ -99,9 +128,9 @@ class HomepagePresentationTest extends TestCase
         $banners[0]['source_url'] = 'https://example.invalid/owner-banner-source';
         $banners[0]['media_approved'] = true;
         $formBanners = array_map(fn (array $banner): array => [...$banner, 'image_path' => [$banner['image_path']]], $banners);
-        Livewire::test(ManagePages::class)
-            ->callAction(TestAction::make('edit')->table($home), ['hero_banners' => $formBanners])
-            ->assertHasNoActionErrors();
+        Livewire::test(EditPage::class, ['record' => $home->getRouteKey()])
+            ->fillForm(['hero_banners' => $formBanners])->call('save')
+            ->assertHasNoFormErrors();
         $this->assertSame($banners, $home->refresh()->hero_banners);
         $this->assertSame(array_column($banners, 'category'), $this->get('/en')->viewData('heroSlides')->pluck('category')->filter()->values()->all());
         $home->update(['hero_image' => 'uploads/owner-home.webp', 'hero_source_url' => 'https://example.invalid/owner-home', 'media_approved' => true]);
@@ -110,9 +139,9 @@ class HomepagePresentationTest extends TestCase
         $this->assertSame('uploads/owner-home.webp', $home->hero_image);
         $this->assertSame('https://example.invalid/owner-home', $home->hero_source_url);
         $this->assertTrue($home->media_approved);
-        Livewire::test(ManagePages::class)
-            ->callAction(TestAction::make('edit')->table($home), ['hero_banners' => []])
-            ->assertHasNoActionErrors();
+        Livewire::test(EditPage::class, ['record' => $home->getRouteKey()])
+            ->fillForm(['hero_banners' => []])->call('save')
+            ->assertHasNoFormErrors();
         $this->seed(WebsiteSeeder::class);
         $this->assertSame([], $home->refresh()->hero_banners);
         $home->update(['hero_banners' => null, 'hero_image' => 'assets/srf-fabawn.webp']);

@@ -6,7 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/hero-slider.js'],
+            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/hero-slider.js', 'resources/js/page-editor.js'],
             refresh: true,
             fonts: [
                 bunny('Instrument Sans', {

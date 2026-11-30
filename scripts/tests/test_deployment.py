@@ -57,6 +57,55 @@ class DeploymentTests(unittest.TestCase):
         self.root = Path(self.directory.name)
         self.addCleanup(self.directory.cleanup)
 
+    def test_release_requests_refuse_non_https_before_sending_tokens(self):
+        with patch.object(deployment.urllib.request, "build_opener") as opener:
+            with self.assertRaises(deployment.DeploymentError):
+                deployment.release_request("http://example.invalid", "private-token", "begin")
+            opener.assert_not_called()
+
+    def test_git_migration_does_not_build_or_backup_without_verified_hosting_maintenance(self):
+        source = b"fixture-source\n"
+        state = {"phase": "prepared", "source": "fixture-source", "url": "https://example.invalid", "token": "private-token"}
+        deployment.write_release_state(self.root / "git-maintenance.json", state)
+        arguments = argparse.Namespace(continue_git_release=self.root, url=state["url"])
+        with patch.object(deployment.subprocess, "check_output", side_effect=[source, b""]), \
+                patch.object(deployment, "release_request", return_value={"phase": "draining", "ready_after": 0}), \
+                patch.object(deployment, "verify_release_maintenance", side_effect=deployment.DeploymentError("Not in maintenance")), \
+                patch.object(deployment, "Build") as build:
+            with self.assertRaises(deployment.DeploymentError):
+                deployment.continue_git_maintenance(arguments)
+            build.assert_not_called()
+
+    def test_git_release_cannot_reopen_before_complete_publication(self):
+        state = {"phase": "migrated", "source": "fixture-source", "url": "https://example.invalid", "token": "private-token"}
+        deployment.write_release_state(self.root / "git-maintenance.json", state)
+        arguments = argparse.Namespace(finish_git_release=self.root, url=state["url"])
+        with patch.object(deployment.subprocess, "check_output", side_effect=[b"fixture-source\n", b""]), \
+                patch.object(deployment, "release_request") as request:
+            with self.assertRaises(deployment.DeploymentError):
+                deployment.continue_git_maintenance(arguments, finish=True)
+            request.assert_not_called()
+
+    def test_git_migration_backup_failure_keeps_maintenance_and_blocks_migration_and_publication(self):
+        state = {"phase": "prepared", "source": "fixture-source", "url": "https://example.invalid", "token": "private-token",
+                 "pending": ["new-schema"], "counts": {"products": 507}}
+        deployment.write_release_state(self.root / "git-maintenance.json", state)
+        arguments = argparse.Namespace(continue_git_release=self.root, url=state["url"], secrets_file=self.root / "secrets")
+        build = Mock()
+        build.tool.return_value = {"pending": state["pending"], "counts": state["counts"]}
+        build.backup_database.side_effect = deployment.DeploymentError("Backup failed")
+        with patch.object(deployment.subprocess, "check_output", side_effect=[b"fixture-source\n", b""]), \
+                patch.object(deployment, "release_request", return_value={"phase": "draining", "ready_after": 0}), \
+                patch.object(deployment, "verify_release_maintenance"), \
+                patch.object(deployment, "read_credentials", return_value={"mysql": {}}), \
+                patch.object(deployment, "Build", return_value=build), \
+                patch.object(deployment, "publish_git_release") as publish:
+            with self.assertRaises(deployment.DeploymentError):
+                deployment.continue_git_maintenance(arguments)
+            build.tool.assert_called_once_with("plan")
+            publish.assert_not_called()
+            build.close.assert_called_once()
+
     def test_credential_reader_accepts_existing_section_format_without_other_account_credentials(self):
         file = self.root / "passwords.txt"
         file.write_text("## MYSQL:\nhost: db.example.invalid\nport: 3306\ndatabase: fixture\nusername: fixture\npassword: secret\n"

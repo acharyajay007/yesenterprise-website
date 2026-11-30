@@ -2,12 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Resources\Products\Pages\ManageProducts;
+use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Models\Page;
 use App\Models\Product;
 use App\Models\User;
 use Database\Seeders\WebsiteSeeder;
-use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -98,17 +97,17 @@ class ProductGalleryTest extends TestCase
         $photos[0]['captions']['en'] = 'Owner-reviewed installation detail';
         $photos[0]['media_approved'] = false;
         $formPhotos = array_map(fn (array $photo) => [...$photo, 'image_path' => [$photo['image_path']]], $photos);
-        Livewire::test(ManageProducts::class)
-            ->callAction(TestAction::make('edit')->table($product), ['additional_images' => $formPhotos])
-            ->assertHasNoActionErrors();
+        Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
+            ->fillForm(['additional_images' => $formPhotos])->call('save')
+            ->assertHasNoFormErrors();
         $product->refresh();
         $this->assertSame(array_column($photos, 'image_path'), array_column($product->additional_images, 'image_path'));
         $this->assertSame($photos[0]['captions'], $product->additional_images[0]['captions']);
         $this->assertFalse($product->additional_images[0]['media_approved']);
         $this->assertSame($primary, $product->image_path);
-        Livewire::test(ManageProducts::class)
-            ->callAction(TestAction::make('edit')->table($product), ['additional_images' => []])
-            ->assertHasNoActionErrors();
+        Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
+            ->fillForm(['additional_images' => []])->call('save')
+            ->assertHasNoFormErrors();
         $this->assertSame([], $product->refresh()->additional_images);
         $this->seed(WebsiteSeeder::class);
         $this->assertSame([], $product->refresh()->additional_images);

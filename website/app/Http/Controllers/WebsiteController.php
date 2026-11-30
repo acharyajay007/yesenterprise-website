@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Category;
 use App\Models\GalleryImage;
 use App\Models\Page;
 use App\Models\Product;
+use App\Services\Seo;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -22,7 +24,7 @@ class WebsiteController extends Controller
         $heroSlides = collect([[
             'category' => null,
             'image' => $page->hero_image && (! config('website.indexable') || $page->media_approved) ? Storage::disk('media')->url($page->hero_image) : null,
-            'alt' => __('heroEyebrow'),
+            'alt' => $page->imageAlt(__('heroEyebrow')),
             'eyebrow' => __('heroEyebrow'),
             'title' => $page->text('title'),
             'description' => $page->text('description'),
@@ -60,7 +62,7 @@ class WebsiteController extends Controller
         ]);
     }
 
-    public function catalogue(Request $request): View
+    public function catalogue(Request $request, string $locale, ?Category $category = null): View
     {
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:150'],
@@ -70,6 +72,9 @@ class WebsiteController extends Controller
             'popular' => ['nullable', 'in:1'],
             'sort' => ['nullable', 'in:popular,name-asc,name-desc,newest'],
         ]);
+        if ($category?->exists) {
+            $filters['category'] = $category->slug;
+        }
         $products = Product::published()
             ->when($filters['category'] ?? null, fn ($query, $category) => $query->where('category', $category))
             ->when($filters['brand'] ?? null, fn ($query, $brand) => $query->where('brand', $brand))
@@ -95,18 +100,24 @@ class WebsiteController extends Controller
             'path' => $request->url(),
             'query' => $request->query(),
         ]);
+        abort_if($page > $paginated->lastPage(), 404);
 
-        return view('public.catalogue', ['products' => $paginated, 'filters' => $filters, 'brands' => Product::published()->whereNotNull('brand')->distinct()->orderBy('brand')->pluck('brand')]);
+        return view('public.catalogue', ['products' => $paginated, 'filters' => $filters, 'page' => Page::where('slug', 'catalogue')->first(), 'seoCategory' => isset($filters['category']) ? Category::where('slug', $filters['category'])->first() : null,
+            'brands' => Product::published()->whereNotNull('brand')->distinct()->orderBy('brand')->pluck('brand')]);
     }
 
     public function product(string $locale, Product $product): View
     {
         abort_unless($product->published, 404);
+        $product->load('catalogueVariants');
 
         return view('public.product', [
             'product' => $product,
             'images' => $product->galleryImages(),
-            'relatedProducts' => Product::published()->where('category', $product->category)->where('id', '!=', $product->id)->orderByDesc('is_popular')->orderBy('popular_order')->orderBy('id')->limit(4)->get(),
+            'relatedProducts' => Product::published()->where('id', '!=', $product->id)
+                ->when($product->related_product_ids, fn ($query) => $query->whereIn('id', $product->related_product_ids),
+                    fn ($query) => $query->where('category', $product->category))
+                ->orderByDesc('is_popular')->orderBy('popular_order')->orderBy('id')->limit(4)->get(),
         ]);
     }
 
@@ -122,14 +133,14 @@ class WebsiteController extends Controller
     public function contact(Request $request): View
     {
         $product = Product::published()->where('slug', $request->query('product'))->first();
-        $variant = in_array($request->query('variant'), $product?->variants ?? [], true) ? $request->query('variant') : null;
+        $variant = array_key_exists($request->query('variant') ?? '', $product?->variantChoices() ?? []) ? $request->query('variant') : null;
 
-        return view('public.form', ['career' => false, 'page' => Page::where('slug', 'contact')->firstOrFail(), 'products' => Product::published()->get(), 'selectedProduct' => $product, 'selectedVariant' => $variant]);
+        return view('public.form', ['career' => false, 'page' => Page::where('slug', 'contact')->firstOrFail(), 'products' => Product::published()->with('catalogueVariants')->get(), 'selectedProduct' => $product, 'selectedVariant' => $variant]);
     }
 
     public function careers(): View
     {
-        return view('public.form', ['career' => true, 'products' => collect(), 'selectedProduct' => null, 'selectedVariant' => null]);
+        return view('public.form', ['career' => true, 'page' => Page::where('slug', 'careers')->first(), 'products' => collect(), 'selectedProduct' => null, 'selectedVariant' => null]);
     }
 
     public function about(): View
@@ -159,15 +170,40 @@ class WebsiteController extends Controller
         return view('public.privacy');
     }
 
+    public function content(string $locale, Page $page): View
+    {
+        abort_unless($page->published, 404);
+
+        return view('public.content', ['page' => $page]);
+    }
+
     public function sitemap(): Response
     {
         $urls = [];
+        $products = Product::published()->get();
+        $pages = Page::all()->keyBy('slug');
+        $categories = Category::whereIn('slug', Product::published()->select('category'))->get();
         foreach (config('website.locales') as $locale) {
             foreach (['home', 'catalogue', 'awning', 'gallery', 'about', 'contact', 'careers', 'privacy'] as $route) {
-                $urls[] = route($route, ['locale' => $locale]);
+                if (app(Seo::class)->indexable($pages->get($route), $locale)) {
+                    $urls[] = route($route, ['locale' => $locale]);
+                }
             }
-            foreach (Product::published()->pluck('slug') as $slug) {
-                $urls[] = route('product', ['locale' => $locale, 'product' => $slug]);
+            foreach ($products as $product) {
+                if (app(Seo::class)->indexable($product, $locale)) {
+                    $urls[] = route('product', ['locale' => $locale, 'product' => $product->slug]);
+                }
+            }
+            foreach ($pages->filter(fn (Page $page) => $page->published
+                && ! in_array($page->slug, ['home', 'catalogue', 'awning', 'gallery', 'about', 'contact', 'careers', 'privacy'], true)) as $page) {
+                if (app(Seo::class)->indexable($page, $locale)) {
+                    $urls[] = $page->publicUrl($locale);
+                }
+            }
+            foreach ($categories as $category) {
+                if (app(Seo::class)->indexable($category, $locale)) {
+                    $urls[] = route('category', ['locale' => $locale, 'category' => $category->slug]);
+                }
             }
         }
 

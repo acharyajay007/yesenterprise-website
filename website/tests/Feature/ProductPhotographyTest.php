@@ -2,13 +2,14 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Resources\Products\Pages\ManageProducts;
+use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\ProductPhotography;
 use Database\Seeders\WebsiteSeeder;
-use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -16,14 +17,26 @@ class ProductPhotographyTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function upgrades(): array
+    private function upgrades(bool $refreshed = true): array
     {
-        return json_decode(file_get_contents(database_path('seeders/data/reviewed-photo-upgrades.json')), true, flags: JSON_THROW_ON_ERROR)['products'];
+        $upgrades = json_decode(file_get_contents(database_path('seeders/data/reviewed-photo-upgrades.json')), true, flags: JSON_THROW_ON_ERROR)['products'];
+        if ($refreshed) {
+            foreach ($this->refreshes() as $slug => $photo) {
+                $upgrades[$slug]['replacement'] = $photo['replacement'];
+            }
+        }
+
+        return $upgrades;
+    }
+
+    private function refreshes(): array
+    {
+        return json_decode(file_get_contents(database_path('seeders/data/product-photo-refresh.json')), true, flags: JSON_THROW_ON_ERROR)['products'];
     }
 
     public function test_reviewed_assets_have_native_dimensions_integrity_and_explicit_source_associations(): void
     {
-        $upgrades = $this->upgrades();
+        $upgrades = $this->upgrades(false);
         $supplierProducts = collect(json_decode(file_get_contents(database_path('seeders/data/supplier-products.json')), true, flags: JSON_THROW_ON_ERROR)['products'])->keyBy('slug');
         $this->assertCount(482, $upgrades);
         $this->assertCount(76, array_filter($upgrades, fn (array $photo) => $photo['replacement']['image_path'] === null));
@@ -85,8 +98,10 @@ class ProductPhotographyTest extends TestCase
             $this->assertSame($photo['replacement'], $product->only(array_keys($photo['replacement'])), $slug);
             $this->assertFalse($product->media_approved);
         }
+        $this->assertSame(0, Product::whereNull('image_path')->count());
+        Product::where('slug', '3m-1179c')->update(['image_path' => null]);
         foreach (['en', 'gu', 'hi'] as $locale) {
-            $this->get('/'.$locale.'/products/3m-3930')->assertOk()
+            $this->get('/'.$locale.'/products/3m-1179c')->assertOk()
                 ->assertSee('photo-placeholder')->assertDontSee('No verified')->assertDontSee('cross-brand');
             $sample = Product::where('slug', 'lx-lc5510')->firstOrFail();
             $this->get('/'.$locale.'/products/lx-lc5510')->assertOk()
@@ -163,14 +178,108 @@ class ProductPhotographyTest extends TestCase
         $this->get('/en/catalogue?q='.urlencode($product->text('title')))->assertOk()->assertSee('card-photo--contain');
         $this->actingAs(User::factory()->create(['is_admin' => true]));
         Filament::setCurrentPanel(Filament::getPanel('admin'));
-        Livewire::test(ManageProducts::class)
-            ->callAction(TestAction::make('edit')->table($product), ['image_fit' => 'cover'])
-            ->assertHasNoActionErrors();
+        Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
+            ->fillForm(['image_fit' => 'cover'])->call('save')
+            ->assertHasNoFormErrors();
         $this->assertSame('cover', $product->refresh()->image_fit);
         $this->assertFalse($product->media_approved);
         config(['website.indexable' => true]);
         $this->assertNull($product->imageUrl());
         $product->update(['media_approved' => true]);
         $this->assertNotNull($product->imageUrl());
+    }
+
+    public function test_refresh_assets_have_verified_model_or_family_associations_and_integrity(): void
+    {
+        $previous = $this->upgrades(false);
+        $facts = json_decode(file_get_contents(database_path('seeders/data/product-evidence.json')), true, flags: JSON_THROW_ON_ERROR)['products'];
+        foreach ($this->refreshes() as $slug => $photo) {
+            $evidence = $photo['evidence'];
+            $this->assertSame($previous[$slug]['replacement'], $photo['previous'], $slug);
+            $this->assertContains($evidence['association'], ['official-labelled-model-swatch', 'specialist-exact-model', 'specialist-verified-series', 'specialist-verified-family', 'official-verified-family']);
+            $this->assertSame($evidence['page_url'], $photo['replacement']['image_source_url']);
+            $this->assertNotEmpty($evidence['caption'], $slug);
+            $path = public_path('media/'.$photo['replacement']['image_path']);
+            $this->assertSame($evidence['sha256'], hash_file('sha256', $path), $slug);
+            $size = getimagesize($path);
+            $this->assertSame([$evidence['width'], $evidence['height']], [$size[0], $size[1]], $slug);
+            $this->assertLessThanOrEqual($evidence['original_width'], $size[0], $slug);
+            $this->assertLessThanOrEqual($evidence['original_height'], $size[1], $slug);
+            if ($evidence['association'] === 'official-labelled-model-swatch') {
+                $this->assertSame(strtoupper(substr($slug, 3)), $evidence['model']);
+                $this->assertContains(['label' => 'colour', 'value' => $evidence['colour']], $facts[$slug]['facts']);
+                $this->assertSame($facts[$slug]['source'], $evidence['page_url']);
+                $this->assertNotEmpty($evidence['document_sha256']);
+                $this->assertContains($evidence['pdf_page'], [18, 19]);
+            } elseif (str_contains($evidence['association'], 'family') || str_contains($evidence['association'], 'series')) {
+                $this->assertSame('supplierCategory', $photo['replacement']['image_notice'], $slug);
+            }
+        }
+    }
+
+    public function test_photo_command_is_backed_up_idempotent_and_preserves_owner_changes(): void
+    {
+        $this->seed(WebsiteSeeder::class);
+        Storage::fake('local');
+        $photos = $this->refreshes();
+        $target = Product::where('slug', 'jindal-fl300')->firstOrFail();
+        $target->update([...$photos[$target->slug]['previous'], 'additional_images' => []]);
+        $preserved = $target->only(['translations', 'source_url', 'specifications', 'seo', 'published', 'additional_images']);
+        $ownerChanges = [
+            'lx-lc5110' => ['image_path' => 'uploads/owner.webp'],
+            'lx-lc5111' => ['media_approved' => true],
+            'lx-lc5120' => ['image_fit' => 'contain'],
+            '3m-3930' => ['image_source_url' => 'https://example.invalid/owner-source'],
+            '3m-3430' => ['image_notice' => 'supplied'],
+            'jindal-bl460' => ['brand' => 'Owner brand'],
+            'jindal-bl510' => ['category' => 'vinyl'],
+        ];
+        $expected = [];
+        foreach ($ownerChanges as $slug => $changes) {
+            $product = Product::where('slug', $slug)->firstOrFail();
+            $baseline = $photos[$slug]['previous'];
+            if (isset($changes['image_fit'])) {
+                $changes['image_fit'] = $baseline['image_fit'] === 'contain' ? 'cover' : 'contain';
+            }
+            $product->update([...$baseline, ...$changes, 'additional_images' => []]);
+            $expected[$slug] = $product->refresh()->getAttributes();
+        }
+        $this->artisan('catalogue:refresh-photos')->expectsOutputToContain('Preview only: 1 product photos')->assertSuccessful();
+        $this->assertNull($target->refresh()->image_path);
+        $this->artisan('catalogue:refresh-photos --apply')->expectsOutputToContain('Apply: 1 product photos')->assertSuccessful();
+        $this->assertSame($photos[$target->slug]['replacement'], $target->refresh()->only(array_keys($photos[$target->slug]['replacement'])));
+        $this->assertSame($preserved, $target->only(array_keys($preserved)));
+        $this->assertFalse($target->media_approved);
+        $backups = collect(Storage::disk('local')->files('catalogue-backups'))->filter(fn (string $path) => str_contains($path, '-photos-'));
+        $this->assertNotEmpty($backups);
+        $backup = json_decode(Storage::disk('local')->get($backups->last()), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('jindal-fl300', $backup['products'][0]['slug']);
+        $this->assertNull($backup['products'][0]['image_path']);
+        $this->artisan('catalogue:refresh-photos --apply')->expectsOutputToContain('Apply: 0 product photos')->assertSuccessful();
+        foreach ($expected as $slug => $attributes) {
+            $this->assertSame($attributes, Product::where('slug', $slug)->firstOrFail()->getAttributes(), $slug);
+        }
+    }
+
+    public function test_family_application_and_swatch_captions_are_localized_without_exposing_sources(): void
+    {
+        $this->seed(WebsiteSeeder::class);
+        foreach (['en', 'gu', 'hi'] as $locale) {
+            foreach (['jindal-fl300' => 'family', 'srf-bheem' => 'family', '3m-7725' => 'application', 'lx-lc6730' => 'swatch'] as $slug => $key) {
+                $product = Product::where('slug', $slug)->firstOrFail();
+                $caption = __('photos.'.$key, ['brand' => $product->brand], $locale);
+                $this->get('/'.$locale.'/products/'.$slug)->assertOk()
+                    ->assertSee($product->image_path)->assertSee($caption)
+                    ->assertDontSee($product->image_source_url);
+                $this->get('/'.$locale.'/catalogue?q='.urlencode($product->text('title')))->assertOk()->assertSee($caption);
+            }
+        }
+        $swatch = Product::where('slug', 'lx-lc6730')->firstOrFail();
+        $this->assertTrue(app(ProductPhotography::class)->isManufacturerSwatch($swatch));
+        $swatch->update(['image_path' => 'uploads/owner-colour.webp']);
+        $this->assertNull($swatch->imageCaption());
+        config(['website.indexable' => true]);
+        $family = Product::where('slug', 'jindal-fl300')->firstOrFail();
+        $this->get('/en/products/jindal-fl300')->assertOk()->assertDontSee($family->image_path)->assertDontSee(__('photos.family', ['brand' => $family->brand], 'en'));
     }
 }

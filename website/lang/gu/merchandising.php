@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'collection' => 'મટિરિયલ કલેક્શન',
+    'getQuote' => 'ભાવ મેળવો',
+    'quoteFor' => ':product માટે ભાવ મેળવો',
+    'imageExample' => 'ફોટાનો સંદર્ભ',
+    'activeFilters' => 'પસંદ કરેલા ફિલ્ટર',
+    'removeFilter' => 'ફિલ્ટર દૂર કરો: :filter',
     'popular' => 'લોકપ્રિય',
     'popularTitle' => 'લોકપ્રિય ઉત્પાદનો. શરૂઆત માટે સારી પસંદગી.',
     'popularBody' => 'પ્રિન્ટિંગ, સાઇનેજ, ફિનિશિંગ અને છાંયડાના પ્રોજેક્ટ માટે Yes Enterprise દ્વારા પસંદ કરેલી સામગ્રી.',

@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class DeploymentTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_robots_is_routed_before_the_existing_static_file_can_bypass_launch_controls(): void
     {
         $rules = file_get_contents(public_path('.htaccess'));

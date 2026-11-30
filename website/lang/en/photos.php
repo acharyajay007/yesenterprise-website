@@ -34,4 +34,9 @@ return [
     'aboutBody' => 'From printing media and finishing materials to awning supply and installation, Yes Enterprise brings your project requirements together in Rajkot.',
     'related' => 'More in this material range',
     'back' => 'Back to products',
+    'family' => ':brand family example; exact model, colour or finish may differ.',
+    'application' => 'Application example; confirm the exact material, colour and finish.',
+    'swatch' => 'Manufacturer swatch; screen colours are indicative. Confirm with a physical sample.',
+    'familyAlt' => ':brand :category product-family example',
+    'applicationAlt' => ':brand :category application example',
 ];

@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\Dashboard;
 use App\Filament\Widgets\WebsiteOverview;
 use Filament\Actions\Action;
 use Filament\Enums\ThemeMode;
@@ -10,7 +11,6 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Assets\Css;
@@ -64,7 +64,7 @@ class AdminPanelProvider extends PanelProvider
             ->font('Inter', provider: LocalFontProvider::class)
             ->sidebarCollapsibleOnDesktop()
             ->maxContentWidth('full')
-            ->navigationGroups(['Catalogue', 'Website', 'Inbox'])
+            ->navigationGroups(['Catalogue', 'Content', 'Media', 'Search & SEO', 'Customers'])
             ->userMenuItems([
                 Action::make('website')
                     ->label('View website')

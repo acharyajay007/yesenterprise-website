@@ -1,6 +1,6 @@
 # Yes Enterprise website
 
-Laravel 13 / Filament 5 on PHP 8.3, with an Industro-based public website,
+Laravel 13 / Filament 5 on PHP 8.3, with the original Industro-based public website,
 MariaDB and Mailpit for Docker development.
 
 For Hostinger Git deployment restricted to `public_html`, use the
@@ -17,6 +17,120 @@ before switching hPanel to `production`. Production credentials never enter Git.
 
 The owner-supplied logo is displayed beside **Yes Enterprise / Rajkot** in the
 public header/footer and admin panel, and is also used as the favicon.
+
+## Open-source content workspace
+
+The existing Laravel/Filament admin now includes:
+
+- **Structured workspace:** Catalogue, Content, Media, Search & SEO and Customers
+  navigation groups; actionable publishing queue, real record counts and recently
+  updated content. Products/pages open dedicated full-page editors, rather than
+  long slide-over forms. Tabs separate publishing, translated content, media,
+  variants/specifications and SEO. New products default to unpublished.
+- **Pages & banners:** create custom pages, edit multilingual metadata and open
+  **Visual builder** for free-form GrapesJS editing. Save drafts, preview privately,
+  publish each language independently, restore revisions, or use the original
+  layout again. No existing layout changes until a design is published.
+- **Products:** structured SKU variants with translated names, attributes/photos,
+  publication controls and related products. Existing variant names remain valid
+  for enquiries. No cart, checkout, inventory, orders or payment processing.
+- **Catalogue transfer:** JSON import/export using the versioned exported format.
+  Import validates the entire file and applies it transactionally. Matching
+  slugs/SKUs update; omitted records are not deleted. Images, SEO, enquiries and
+  private uploads are not imported or overwritten. Bulk publish/unpublish and
+  category changes are available in the product table.
+- **Categories:** editable translated names and category SEO pages.
+- **Global SEO / Redirects:** indexing switch, title suffix, sharing image,
+  verification tokens and validated local 301/302 redirects. Product slug
+  changes create redirects automatically; existing page slugs stay fixed.
+- **Localized SEO sections:** title/description and snippet preview, canonical
+  overrides, robots controls, social metadata/images, primary image alt text,
+  page schema and visible FAQs. Product and breadcrumb schema are generated
+  without fabricated prices, availability, reviews or ratings. XML sitemaps
+  exclude per-language noindex/canonical-override records and unpublished pages.
+
+The existing public website design is preserved, including its header, full-width
+photographic slider, section order, catalogue and product layouts. Admin/CMS
+improvements do not replace the storefront theme. Existing multilingual URLs,
+photo-approval rules, enquiries and SEO metadata remain intact. Publishing a
+visual design explicitly replaces only that page's body, not shared navigation
+or forms.
+
+GrapesJS is BSD-3-Clause, HTML Purifier is LGPL-2.1-or-later, and the CSS parser
+is MIT. These packages have no paid runtime licence or plugin requirement.
+The editor bundle is loaded only in the authenticated editor, not the storefront.
+Published content is sanitized and server-rendered, with CSS scoped to the page.
+Responsive flex layouts, images, links and typography are supported; arbitrary
+scripts, embedded forms, imports and unsafe positioning are intentionally excluded.
+Contact/career forms and catalogue listings remain functional below visual designs.
+Only upload images with publication rights.
+
+After restoring the declared dependencies, run the additive migration locally:
+
+```powershell
+docker compose exec app php artisan migrate
+npm --prefix website run build
+docker compose exec app php artisan test --filter='ContentWorkspaceTest|WebsiteTest'
+```
+
+**Production:** this change requires a backed-up maintenance migration before
+deploying new code. The Git-release preparation command intentionally blocks
+publication while production migrations are pending; do not bypass it, reseed,
+import first-install SQL, rotate the key or overwrite runtime data.
+For an already migrated protected Git installation, use the
+[two-stage Git migration release](docs/HOSTINGER-DEPLOYMENT.md#git-releases-with-database-migrations).
+Keep staging/preview pages noindex. These controls do not guarantee search rankings.
+
+### Product content and evidence
+
+All 507 seeded products now have editable English, Gujarati and Hindi summaries,
+details, category-specific selection guidance and ordering notes. These are not
+507 independently verified technical datasheets: shared buying guidance is
+distinguished from model facts, global/European listings and unverified options.
+Supplier-listed dimensions, finishes, ink systems and 133 model-specific VIZUON
+colour names supplement existing facts where evidence permits. No synthetic
+SKUs, size/colour combinations, local stock, prices or certifications are invented.
+The two identically named Signtek power-supply listings are distinguished by
+their supplier-described rainproof/waterproof enclosures, not assumed electrical
+interchangeability.
+
+The factual source ledger is
+`website/database/seeders/data/product-evidence.json`. It records URLs, response
+status/check dates, content hashes and extracted facts, not copied manufacturer
+pages. Four 3M source categories reject direct access; their specifications remain
+unverified. Conflicting supplier values and unspecified colours/sizes remain
+explicitly pending. Product editors and list badges show verification follow-ups;
+the SEO review includes these warnings. Internal source notes remain private.
+
+The additive content migration applies the update to an existing installation
+during the normal backed-up Git-release maintenance migration. Fresh installs
+receive the content through the seeder. Do not reset or broadly reseed production.
+For a controlled preview or a later explicit rerun:
+
+```powershell
+docker compose exec -T app php artisan catalogue:enrich
+docker compose exec -T app php artisan catalogue:enrich --apply
+```
+
+Only missing content and unchanged seed fields are filled. Owner-written text,
+specifications/options, custom SEO, URLs, media, publication state and existing
+structured SKUs are preserved. Products whose source, brand or category changed
+are not automatically enriched. Before applying, the command writes changed
+fields to the private local disk under `catalogue-backups/`; failure to back up
+aborts the update. A second unchanged run is a no-op. Content rollback is a
+reviewed restoration from that private backup, not a destructive migration down.
+
+The optional `scripts/research_product_content.py` research tool uses Python
+packages `beautifulsoup4` and `pypdf`. Provide `--lx-catalogue` with the official 2025 VIZUON
+PDF to refresh the ledger. Review extracted values and source failures before
+applying any new evidence. It does not update owner content or download images.
+Descriptions already edited or generated are intentionally not silently replaced
+by subsequent research runs.
+
+Category metadata, category/product breadcrumbs and paginated language alternates
+use their canonical category URLs. Out-of-range catalogue pages return 404.
+Search/filter pages stay noindex; unpublished/private content and staging indexing
+gates remain protected.
 
 ## Local development
 
@@ -126,6 +240,19 @@ The actual website persists changes and submissions in the local database.
 
 ### Popular products and photography
 
+- Homepage, catalogue and related-product cards share the ecommerce presentation:
+  compact content-sized cards, brand labels over images, concise specification chips,
+  product details and direct product-specific quote links. Clicking a product photo
+  opens the full-screen viewer, which includes a details link for that product.
+  No prices, stock status,
+  ratings or checkout are inferred. Catalogue category shortcuts and removable
+  filter chips preserve other search/sort selections and reset pagination.
+- `homepage-product-photos.json` selects five homepage-only photographic alternatives
+  with source evidence, dimensions and hashes. Product-detail/catalogue originals
+  are unchanged. Owner replacement paths and approved primary photos take priority;
+  each alternative retains independent publication approval. Other cards continue
+  using the editable product image. Family-image context remains accessible in
+  image descriptions and the full-screen viewer, without a separate card label.
 - Products support ordered additional photos with English/Gujarati/Hindi captions,
   internal provenance and independent publication approval in admin. Reseeding
   preserves owner edits, including intentionally empty galleries.
@@ -141,15 +268,21 @@ The actual website persists changes and submissions in the local database.
   newest-added sorting. Search, filters and sort persist across pagination and
   language switching. Unpublished products are excluded.
 - The 507-product catalogue prioritizes exact-model sources, then verified
-  same-brand/product-family photographs. The reviewed defaults use 207 native
-  image assets, including official supplier model galleries and 15 labelled LX
-  material swatches. Originals are never enlarged. Source associations, native
-  dimensions and image hashes are recorded privately in
-  `website/database/seeders/data/reviewed-photo-upgrades.json`.
-- Seventy-six unmatched Jindal/3M defaults use clean placeholders instead of
-  misleading cross-brand photos or product-page header graphics. Family applications
-  are not presented as exact-model photographs. Photo classifications and source
-  URLs remain admin-only; public pages show no sourcing warnings.
+  same-brand/product-family photographs. The baseline image provenance is in
+  `website/database/seeders/data/reviewed-photo-upgrades.json`. The subsequent
+  `product-photo-refresh.json` improves 224 products, fills all 76 missing primary
+  images and records source associations, hashes, native dimensions and crop
+  coordinates. It includes 133 genuine model-labelled LX manufacturer-chart
+  swatches, specialist-listed 3M product/application photos, verified FASARA
+  pattern-family examples and Jindal/Jinflex range photos. Raster originals are
+  never enlarged; PDF artwork is rendered without enlarging embedded raster art.
+- Every seeded product now has a primary image, but family photos are not exact
+  model/grade evidence and still benefit from verified owner photographs.
+  Do not substitute unrelated materials, diagrams or another brand.
+  Product image descriptions, detail captions and the
+  photo viewer identify family/application examples in all three languages.
+  Manufacturer colour swatches carry a physical-sample caveat. Raw source URLs
+  and evidence classifications remain private.
 - Catalogue photos remain full-width. Rolls/packages use complete-product framing;
   applications/textures retain cover framing. Change **Catalogue photo framing**
   in admin; detail photos and the full-screen viewer already show complete images.
@@ -159,6 +292,12 @@ The actual website persists changes and submissions in the local database.
   defaults with null photograph sources). Approved photos, owner uploads,
   custom provenance/framing and existing galleries (including empty lists) are
   preserved. Replacements never inherit an old photograph's publication approval.
+- Preview the additive refresh with `php artisan catalogue:refresh-photos`; use
+  `--apply` to save a private `catalogue-backups/` snapshot before updating.
+  The migration invokes this backed-up command for existing installations; fresh
+  seeding resolves the same final photos. Repeated runs make no further changes.
+  The refresh matches all previous image fields, including framing, and never
+  changes galleries, content, SEO, URLs, owner uploads or approved media.
 - Admin Products offers **Photo follow-up** filters for missing images, exact-model
   replacements and publication approval. Upload a verified image, choose the
   factual caption, record its source and approve publication rights when known.
