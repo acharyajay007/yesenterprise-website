@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'collection' => 'THE MATERIAL COLLECTION',
+    'getQuote' => 'Get quote',
+    'quoteFor' => 'Get a quote for :product',
+    'imageExample' => 'Image reference',
+    'activeFilters' => 'Selected filters',
+    'removeFilter' => 'Remove filter: :filter',
     'popular' => 'Popular',
     'popularTitle' => 'Popular products. A good place to start.',
     'popularBody' => 'A selection curated by Yes Enterprise for printing, signage, finishing and shade projects.',

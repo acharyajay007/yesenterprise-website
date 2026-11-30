@@ -5,19 +5,49 @@
 /* Do not trap modal overlays beneath the theme's desktop topbar. */
 .fi-body.fi-body-has-topbar .fi-main-ctn { z-index: auto; }
 .workspace-section .fi-section-content { padding: 24px; }
+.fi-body { background: #f4f6f9; }
+.dark .fi-body { background: #111827; }
+.fi-main { padding-top: 24px; }
+.fi-header-heading { letter-spacing: -.6px; }
+.fi-header-subheading { max-width: 850px; line-height: 1.7; }
+.fi-sidebar-nav { padding-top: 24px; }
+.fi-sidebar-group-label { font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; }
+.fi-sidebar-item { margin-block: 3px; }
+.fi-resource-edit-record-page .fi-header, .fi-resource-create-record-page .fi-header { padding-bottom: 20px; border-bottom: 1px solid var(--border, #e4e4e7); }
+.fi-tabs { max-width: 100%; overflow-x: auto; }
+.fi-resource-edit-record-page .fi-sc-tabs, .fi-resource-create-record-page .fi-sc-tabs { min-width: 0; }
+.workspace-welcome { display: flex; justify-content: space-between; align-items: center; gap: 32px; padding: 30px; border-radius: 14px; color: #fff; background: #172b45; margin-bottom: 24px; }
+.workspace-eyebrow { color: #ffd2b3; font-size: 10px; font-weight: 700; letter-spacing: 1.4px; }
+.workspace-welcome h2 { max-width: 550px; font-size: 25px; line-height: 1.3; letter-spacing: -.5px; margin: 12px 0; }
+.workspace-welcome p { color: #c9d6e5; font-size: 13px; line-height: 1.7; }
+.workspace-primary-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; max-width: 310px; flex-shrink: 0; }
+.workspace-primary-actions > a:last-child { color: #e2eaf4; font-size: 13px; padding: 8px; }
+.workspace-dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; gap: 24px; }
+.workspace-dashboard-side { display: grid; gap: 24px; min-width: 0; }
+.workspace-queue, .workspace-recent { display: grid; }
+.workspace-queue a, .workspace-recent a { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding-block: 15px; color: var(--card-foreground, #18181b); text-decoration: none; border-bottom: 1px solid var(--border, #e4e4e7); }
+.workspace-queue a:last-child, .workspace-recent a:last-child { border-bottom: 0; }
+.workspace-queue strong, .workspace-recent strong { display: block; font-size: 13px; line-height: 1.6; }
+.workspace-queue small, .workspace-recent small, .workspace-recent time { display: block; color: var(--muted-foreground, #52525b); font-size: 12px; line-height: 1.6; }
+.workspace-queue b { display: grid; place-items: center; min-width: 36px; height: 32px; border-radius: 6px; background: #fff3e8; color: #9a4110; font-size: 14px; }
+.workspace-indexing-note { margin-top: 16px; padding: 12px; background: var(--muted, #f4f4f5); border-radius: 6px; font-size: 12px; line-height: 1.6; color: var(--muted-foreground, #52525b); }
+.workspace-recent span { min-width: 0; }
+.workspace-recent strong { overflow-wrap: anywhere; }
+.workspace-recent time { flex-shrink: 0; }
+.workspace-queue a:hover strong, .workspace-recent a:hover strong { color: var(--primary, #ea580c); }
 
 .workspace-shortcuts {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
 }
 
 .workspace-shortcut {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 10px;
-    padding: 20px;
+    gap: 8px;
+    padding: 18px;
     border: 1px solid var(--border, #e4e4e7);
     border-radius: var(--radius, 14px);
     background: var(--card, #fff);
@@ -54,6 +84,20 @@
     .fi-topbar .admin-business-brand > img { width: 44px; height: 32px; }
     .fi-topbar .admin-business-brand .business-name { display: none; }
     .workspace-section .fi-section-content { padding: 16px; }
+    .workspace-welcome { flex-direction: column; align-items: start; padding: 22px; gap: 20px; }
+    .workspace-welcome h2 { font-size: 22px; }
+    .workspace-dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+    .workspace-primary-actions { max-width: none; flex-shrink: 1; }
+}
+
+@media (min-width: 768px) and (max-width: 1199px) {
+    .workspace-dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+    .workspace-dashboard-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .workspace-welcome { align-items: start; }
+}
+
+@media (max-width: 420px) {
+    .workspace-shortcuts { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (prefers-reduced-motion: reduce) {

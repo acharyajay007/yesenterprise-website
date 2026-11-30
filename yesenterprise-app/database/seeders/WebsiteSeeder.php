@@ -2,9 +2,12 @@
 
 namespace Database\Seeders;
 
+use App\Models\Category;
 use App\Models\GalleryImage;
 use App\Models\Page;
 use App\Models\Product;
+use App\Services\ProductContent;
+use App\Services\ProductPhotography;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Lang;
 
@@ -12,6 +15,7 @@ class WebsiteSeeder extends Seeder
 {
     public function run(): void
     {
+        $content = app(ProductContent::class);
         $data = json_decode(file_get_contents(__DIR__.'/data/catalogue.json'), true, flags: JSON_THROW_ON_ERROR);
         $merchandising = json_decode(file_get_contents(__DIR__.'/data/merchandising.json'), true, flags: JSON_THROW_ON_ERROR);
         $images = json_decode(file_get_contents(__DIR__.'/data/presentation-images.json'), true, flags: JSON_THROW_ON_ERROR);
@@ -32,7 +36,7 @@ class WebsiteSeeder extends Seeder
                 ];
             }
             $media = $data['media'][$item['id']];
-            Product::firstOrCreate(['slug' => $item['id']], [
+            $product = Product::firstOrCreate(['slug' => $item['id']], [
                 'category' => $item['category'],
                 'brand' => $item['brand'] ?: null,
                 'translations' => $translations,
@@ -48,6 +52,9 @@ class WebsiteSeeder extends Seeder
                 'published' => true,
                 ...($photoUpgrades[$item['id']]['replacement'] ?? []),
             ]);
+            if ($product->wasRecentlyCreated) {
+                $product->update($content->changes($product));
+            }
         }
         $supplierData = json_decode(file_get_contents(__DIR__.'/data/supplier-products.json'), true, flags: JSON_THROW_ON_ERROR);
         foreach ($supplierData['products'] as $item) {
@@ -61,7 +68,7 @@ class WebsiteSeeder extends Seeder
                     'source_note' => Lang::get('site.sourceNotes.'.$item['note'], [], $locale),
                 ];
             }
-            Product::firstOrCreate(['slug' => $item['slug']], [
+            $product = Product::firstOrCreate(['slug' => $item['slug']], [
                 'category' => $item['category'],
                 'brand' => $item['brand'],
                 'translations' => $translations,
@@ -77,8 +84,20 @@ class WebsiteSeeder extends Seeder
                 'published' => true,
                 ...($photoUpgrades[$item['slug']]['replacement'] ?? []),
             ]);
+            if ($product->wasRecentlyCreated) {
+                $product->update($content->changes($product));
+            }
         }
         $this->upgradeGeneratedPhotos($photoUpgrades);
+        $photography = app(ProductPhotography::class);
+        foreach (Product::all() as $product) {
+            if ($changes = $photography->changes($product)) {
+                $product->update($changes);
+            }
+        }
+        foreach (Category::all() as $category) {
+            $category->update($content->categoryChanges($category));
+        }
         $translations = [];
         foreach (config('website.locales') as $locale) {
             $translations[$locale] = [

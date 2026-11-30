@@ -29,7 +29,7 @@ class GalleryImageResource extends Resource
 
     protected static ?string $navigationLabel = 'Photo gallery';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Website';
+    protected static string|\UnitEnum|null $navigationGroup = 'Media';
 
     protected static ?int $navigationSort = 30;
 

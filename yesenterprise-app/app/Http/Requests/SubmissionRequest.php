@@ -25,7 +25,7 @@ class SubmissionRequest extends FormRequest
             'phone' => ['nullable', 'string', 'max:50'],
             'company' => ['nullable', 'string', 'max:150'],
             'product' => ['nullable', Rule::exists('products', 'slug')->where('published', true)],
-            'variant' => ['nullable', Rule::in($product?->variants ?? [])],
+            'variant' => ['nullable', Rule::in(array_keys($product?->variantChoices() ?? []))],
             'quantity' => ['nullable', 'string', 'max:150'],
             'role' => [$career ? 'required' : 'nullable', 'string', 'max:150'],
             'message' => ['required', 'string', 'max:2000'],

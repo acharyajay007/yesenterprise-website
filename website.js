@@ -1,9 +1,17 @@
 "use strict";
 
 const toggle = document.getElementById("menu-toggle");
+const navigation = document.getElementById("nav");
 toggle?.addEventListener("click", () => {
-    const open = document.getElementById("nav").classList.toggle("open");
+    const open = navigation.classList.toggle("open");
     toggle.setAttribute("aria-expanded", String(open));
+});
+document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && navigation?.classList.contains("open")) {
+        navigation.classList.remove("open");
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.focus();
+    }
 });
 
 const product = document.getElementById("product");

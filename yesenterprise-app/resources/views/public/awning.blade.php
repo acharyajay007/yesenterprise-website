@@ -16,7 +16,7 @@
                 <div class="actions"><a class="button" href="{{ $enquiryUrl }}">{{ __('awning.enquire') }} &#8594;</a>@if($images->isNotEmpty())<a class="text-button" href="#customer-awnings">{{ __('awning.projectsTitle') }} &#8595;</a>@endif</div>
             </div>
             @if($heroImage)
-                <figure class="awning-hero-photo"><x-photo-link :src="$heroImage" :alt="__('awning.installationAlt')" group="awning-projects" width="1200" height="900" loading="eager" priority="high" /></figure>
+                <figure class="awning-hero-photo"><x-photo-link :src="$heroImage" :alt="$page->imageAlt(__('awning.installationAlt'))" group="awning-projects" width="1200" height="900" loading="eager" priority="high" /></figure>
             @endif
         </div>
     </div>

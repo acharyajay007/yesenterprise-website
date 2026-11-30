@@ -9,7 +9,7 @@
 <section class="wrap section business-story">
     <figure class="business-photo">
         @if($page->hero_image && (!config('website.indexable') || $page->media_approved))
-            <x-photo-link :src="Storage::disk('media')->url($page->hero_image)" :alt="__('business.teamPhoto')" group="about-team" width="3264" height="2448" />
+            <x-photo-link :src="Storage::disk('media')->url($page->hero_image)" :alt="$page->imageAlt(__('business.teamPhoto'))" group="about-team" width="3264" height="2448" />
         @else
             <div class="business-photo-pending" aria-hidden="true"><x-business-brand /></div>
         @endif

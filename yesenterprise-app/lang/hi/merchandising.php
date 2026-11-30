@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'collection' => 'मटीरियल कलेक्शन',
+    'getQuote' => 'भाव पाएँ',
+    'quoteFor' => ':product के लिए भाव पाएँ',
+    'imageExample' => 'तस्वीर का संदर्भ',
+    'activeFilters' => 'चुने गए फ़िल्टर',
+    'removeFilter' => 'फ़िल्टर हटाएँ: :filter',
     'popular' => 'लोकप्रिय',
     'popularTitle' => 'लोकप्रिय उत्पाद। शुरुआत के लिए सही जगह।',
     'popularBody' => 'प्रिंटिंग, साइनेज, फिनिशिंग और छाया के प्रोजेक्ट के लिए Yes Enterprise द्वारा चुनी गई सामग्री।',

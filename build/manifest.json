@@ -28,7 +28,7 @@
     "src": "_instrument-sans-600-normal-B9e8oLYv.woff"
   },
   "resources/css/app.css": {
-    "file": "assets/app-BHrdMjHV.css",
+    "file": "assets/app-DnNBmDOJ.css",
     "name": "app",
     "names": [
       "app.css"
@@ -49,6 +49,15 @@
     "isEntry": true,
     "css": [
       "assets/hero-slider-DLeqbe-n.css"
+    ]
+  },
+  "resources/js/page-editor.js": {
+    "file": "assets/page-editor-BqR0f3_T.js",
+    "name": "page-editor",
+    "src": "resources/js/page-editor.js",
+    "isEntry": true,
+    "css": [
+      "assets/page-editor-DCa3e0kX.css"
     ]
   }
 }

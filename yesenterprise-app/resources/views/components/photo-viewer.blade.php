@@ -21,6 +21,7 @@
     </div>
     <div class="viewer-information">
         <p data-viewer-caption></p>
+        <a class="viewer-details" data-viewer-details hidden>{{ __('viewDetails') }} <span aria-hidden="true">&#8594;</span></a>
         <div class="viewer-zoom">
             <button type="button" data-viewer-zoom-out aria-label="{{ __('photos.zoomOut') }}">&#8722;</button>
             <button type="button" data-viewer-reset aria-label="{{ __('photos.reset') }}">100%</button>

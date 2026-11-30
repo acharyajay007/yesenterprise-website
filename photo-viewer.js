@@ -9,6 +9,7 @@
     const error = dialog.querySelector("[data-viewer-error]");
     const count = dialog.querySelector("[data-viewer-count]");
     const caption = dialog.querySelector("[data-viewer-caption]");
+    const details = dialog.querySelector("[data-viewer-details]");
     const thumbnails = dialog.querySelector("[data-viewer-thumbnails]");
     const previous = dialog.querySelector("[data-viewer-previous]");
     const next = dialog.querySelector("[data-viewer-next]");
@@ -62,6 +63,9 @@
         error.hidden = true;
         count.textContent = dialog.dataset.count.replace("{current}", index + 1).replace("{total}", entries.length);
         caption.textContent = entry.caption;
+        details.hidden = !entry.detailsUrl;
+        if (entry.detailsUrl) details.href = entry.detailsUrl;
+        else details.removeAttribute("href");
         dialog.querySelector("[data-viewer-original]").href = entry.url;
         previous.disabled = next.disabled = entries.length < 2;
         setZoom(1);
@@ -99,11 +103,12 @@
         entries = [...document.querySelectorAll("a[data-photo-group]")]
             .filter(candidate => candidate.dataset.photoGroup === link.dataset.photoGroup)
             .filter(candidate => {
-                if (seen.has(candidate.href)) return false;
-                seen.add(candidate.href);
+                const key = JSON.stringify([candidate.href, candidate.dataset.photoDetails]);
+                if (seen.has(key)) return false;
+                seen.add(key);
                 return true;
             })
-            .map(candidate => ({ url: candidate.href, caption: candidate.dataset.photoCaption }));
+            .map(candidate => ({ url: candidate.href, caption: candidate.dataset.photoCaption, detailsUrl: candidate.dataset.photoDetails }));
         thumbnails.replaceChildren();
         entries.forEach((entry, position) => {
             const button = document.createElement("button");
@@ -120,7 +125,7 @@
         thumbnails.hidden = entries.length < 2;
         dialog.showModal();
         document.documentElement.classList.add("photo-viewer-open");
-        show(entries.findIndex(entry => entry.url === link.href));
+        show(entries.findIndex(entry => entry.url === link.href && entry.detailsUrl === link.dataset.photoDetails));
     });
 
     previous.addEventListener("click", () => show(index - 1));
