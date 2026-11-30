@@ -217,18 +217,27 @@ class Build:
 
     def backup_database(self):
         config = "[client]\n" + "".join(key + "=" + quote_option(self.db[source]) + "\n" for key, source in
-                                      {"host": "host", "port": "port", "user": "username", "password": "password", "database": "database"}.items())
+                                      {"host": "host", "port": "port", "user": "username", "password": "password"}.items())
         path = self.input / "backup.cnf"
         path.write_text(config, encoding="utf-8")
         arguments = ["docker", "run", "--rm", "--mount", f"type=bind,source={path},target=/run/secrets/client.cnf,readonly",
                      "mariadb:11.4", "mariadb-dump", "--defaults-extra-file=/run/secrets/client.cnf",
-                     "--protocol=TCP", "--connect-timeout=20", "--ssl", "--ssl-ca=/etc/ssl/certs/ca-certificates.crt",
+                     "--protocol=TCP", "--ssl", "--ssl-ca=/etc/ssl/certs/ca-certificates.crt",
                      "--ssl-verify-server-cert", "--single-transaction", "--skip-lock-tables", "--no-tablespaces", self.db["database"]]
-        with (self.output / "database-before.sql").open("wb") as backup:
-            result = subprocess.run(arguments, stdout=backup, stderr=subprocess.PIPE)
+        partial = self.output / "database-before.sql.partial"
+        with partial.open("wb") as backup:
+            try:
+                result = subprocess.run(arguments, stdout=backup, stderr=subprocess.PIPE, timeout=180)
+            except subprocess.TimeoutExpired:
+                raise DeploymentError("Database backup timed out; partial output is not a usable backup and no migrations will run.") from None
         if result.returncode:
             (self.output / "database-backup-error.log").write_bytes(result.stderr)
             raise DeploymentError("Verified-TLS database backup failed; no migrations will run.")
+        with partial.open("rb") as backup:
+            backup.seek(max(0, partial.stat().st_size - 2048))
+            if b"-- Dump completed on " not in backup.read():
+                raise DeploymentError("Database backup completion marker is missing; no migrations will run.")
+        partial.replace(self.output / "database-before.sql")
 
     def close(self):
         failed = []
@@ -560,9 +569,10 @@ def continue_git_maintenance(arguments, finish=False):
     output = arguments.finish_git_release if finish else arguments.continue_git_release
     path = output / "git-maintenance.json"
     state = json.loads(path.read_text(encoding="utf-8"))
-    if state["source"] != subprocess.check_output(["git", "-C", str(REPO), "rev-parse", "HEAD"]).decode().strip() \
+    head = subprocess.check_output(["git", "-C", str(REPO), "rev-parse", "HEAD"]).decode().strip()
+    if (state["source"] != head and subprocess.check_output(["git", "-C", str(REPO), "diff", state["source"], head, "--", "website"]).strip()) \
             or subprocess.check_output(["git", "-C", str(REPO), "status", "--porcelain"]).strip():
-        raise DeploymentError("The committed source must still match this release.")
+        raise DeploymentError("The committed website source must still match this release; only committed deployment-tool fixes may differ.")
     if arguments.url.rstrip("/") != state["url"]:
         raise DeploymentError("Release hostname changed.")
     request = lambda action: release_request(state["url"], state["token"], action)

@@ -289,6 +289,9 @@ It then takes a full verified-TLS database backup, applies the pending migration
 using the isolated release build, checks record counts and migration history,
 and preserves any content/photo field backups privately. Only then does it
 publish the complete `production` release. It does not broadly reseed.
+Failed or incomplete dumps retain a `.partial` suffix and cannot authorize
+migration. Continuation requires unchanged committed website source; committed
+deployment-tool corrections may differ from the prepared source commit.
 
 Deploy that second commit in Hostinger; the persistent marker keeps the site
 closed even if the entry point is updated before other files. Then run:

@@ -63,6 +63,44 @@ class DeploymentTests(unittest.TestCase):
                 deployment.release_request("http://example.invalid", "private-token", "begin")
             opener.assert_not_called()
 
+    def test_database_backup_uses_supported_dump_options_and_publishes_only_complete_output(self):
+        build = deployment.Build(self.root, {"host": "fixture.invalid", "port": "3306", "username": "fixture",
+                                              "password": "fixture-password", "database": "fixture"})
+
+        def dump(arguments, **options):
+            self.assertNotIn("--connect-timeout=20", arguments)
+            self.assertIn("--ssl-verify-server-cert", arguments)
+            self.assertEqual("fixture", arguments[-1])
+            self.assertNotIn("database=", (build.input / "backup.cnf").read_text())
+            options["stdout"].write(b"-- SQL fixture\n-- Dump completed on 2026-11-30\n")
+            return subprocess.CompletedProcess(arguments, 0, stderr=b"")
+
+        with patch.object(deployment.subprocess, "run", side_effect=dump):
+            build.backup_database()
+        self.assertTrue((self.root / "database-before.sql").is_file())
+        self.assertFalse((self.root / "database-before.sql.partial").exists())
+
+    def test_failed_or_incomplete_dump_never_appears_as_a_completed_database_backup(self):
+        build = deployment.Build(self.root, {"host": "fixture.invalid", "port": "3306", "username": "fixture",
+                                              "password": "fixture-password", "database": "fixture"})
+        for returncode in (1, 0):
+            with patch.object(deployment.subprocess, "run", return_value=subprocess.CompletedProcess([], returncode, stderr=b"fixture error")):
+                with self.assertRaises(deployment.DeploymentError):
+                    build.backup_database()
+            self.assertFalse((self.root / "database-before.sql").exists())
+
+    def test_release_allows_committed_tool_fixes_but_rejects_changed_website_source(self):
+        state = {"phase": "migrated", "source": "fixture-source", "url": "https://example.invalid", "token": "private-token"}
+        deployment.write_release_state(self.root / "git-maintenance.json", state)
+        arguments = argparse.Namespace(finish_git_release=self.root, url=state["url"])
+        for website_diff, expected in [(b"", "Publish the complete release"), (b"changed website", "committed website source")]:
+            outputs = [b"new-tool-fix\n", website_diff] + ([b""] if not website_diff else [])
+            with patch.object(deployment.subprocess, "check_output", side_effect=outputs), \
+                    patch.object(deployment, "release_request") as request:
+                with self.assertRaisesRegex(deployment.DeploymentError, expected):
+                    deployment.continue_git_maintenance(arguments, finish=True)
+                request.assert_not_called()
+
     def test_git_migration_does_not_build_or_backup_without_verified_hosting_maintenance(self):
         source = b"fixture-source\n"
         state = {"phase": "prepared", "source": "fixture-source", "url": "https://example.invalid", "token": "private-token"}
