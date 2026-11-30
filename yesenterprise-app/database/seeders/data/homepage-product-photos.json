@@ -1,6 +1,24 @@
 {
   "fabawn": {
     "baseline_image": "assets/srf-fabawn.webp",
+    "baseline": {
+      "brand": "SRF",
+      "category": "awnings",
+      "image_path": "assets/srf-fabawn.webp",
+      "image_notice": "supplierApplication",
+      "image_source_url": null,
+      "image_fit": "cover"
+    },
+    "baseline_alternatives": [
+      {
+        "brand": "SRF",
+        "category": "awnings",
+        "image_path": "assets/srf-fabawn.webp",
+        "image_notice": "supplierApplication",
+        "image_source_url": "https://www.srf.com/business-solutions/coated-fabrics",
+        "image_fit": "cover"
+      }
+    ],
     "image_path": "homepage-products/fabawn.webp",
     "source_url": null,
     "image_fit": "cover",
@@ -16,10 +34,18 @@
   },
   "sunstar-lamination": {
     "baseline_image": "accurate-products/sun-052a115719233dc55457.webp",
+    "baseline": {
+      "brand": "Sunstar",
+      "category": "laminate",
+      "image_path": "accurate-products/sun-052a115719233dc55457.webp",
+      "image_notice": "site.supplierCatalogueImage",
+      "image_source_url": "https://sunsignandtechnologies.com/product/sunstar-lamination-g8-gloss-m8-matt/",
+      "image_fit": "contain"
+    },
     "image_path": "homepage-products/sunstar-lamination.webp",
     "source_url": "https://sunsignandtechnologies.com/",
     "image_fit": "cover",
-    "media_approved": false,
+    "media_approved": true,
     "alt_key": "photos.applicationAlt",
     "width": 529,
     "height": 291,
@@ -31,10 +57,18 @@
   },
   "jindal-fl300": {
     "baseline_image": "product-photos/jindal-retailer-1.webp",
+    "baseline": {
+      "brand": "Jindal / Jinflex",
+      "category": "flex",
+      "image_path": "product-photos/jindal-retailer-1.webp",
+      "image_notice": "supplierCategory",
+      "image_source_url": "https://www.indiamart.com/proddetail/300-gsm-jindal-white-flex-roll-2856763368348.html",
+      "image_fit": "contain"
+    },
     "image_path": "homepage-products/jindal-fl300.webp",
     "source_url": "https://www.indiamart.com/proddetail/jindal-frontlit-flex-roll-2853081560755.html",
     "image_fit": "contain",
-    "media_approved": false,
+    "media_approved": true,
     "alt_key": "photos.familyAlt",
     "width": 562,
     "height": 720,
@@ -46,10 +80,18 @@
   },
   "lp2812": {
     "baseline_image": "accurate-products/lx-lx-native-164.webp",
+    "baseline": {
+      "brand": "LX Hausys / VIZUON",
+      "category": "laminate",
+      "image_path": "accurate-products/lx-lx-native-164.webp",
+      "image_notice": "supplierApplication",
+      "image_source_url": "https://img.lxhausys.com/2024/content/files/202506171637/2025%20VIZUON%20Catalog.pdf",
+      "image_fit": "cover"
+    },
     "image_path": "homepage-products/lp2812.webp",
     "source_url": "https://img.lxhausys.com/2024/content/files/202506171637/2025%20VIZUON%20Catalog.pdf",
     "image_fit": "cover",
-    "media_approved": false,
+    "media_approved": true,
     "alt_key": "photos.applicationAlt",
     "width": 960,
     "height": 540,
@@ -61,10 +103,18 @@
   },
   "sheets": {
     "baseline_image": "assets/owner-sheets.jpeg",
+    "baseline": {
+      "brand": null,
+      "category": "board",
+      "image_path": "assets/owner-sheets.jpeg",
+      "image_notice": "ownerCategory",
+      "image_source_url": null,
+      "image_fit": "cover"
+    },
     "image_path": "homepage-products/sheets.webp",
     "source_url": null,
     "image_fit": "cover",
-    "media_approved": false,
+    "media_approved": true,
     "alt_key": "board",
     "width": 960,
     "height": 447,
